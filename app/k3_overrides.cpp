@@ -7,6 +7,7 @@
 #include "player.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "ps2_stubs.h"
 #include "wide2d.h"
 
 #include <atomic>
@@ -53,19 +54,23 @@ namespace
             std::cout << "[kessen3] widescreen: first projection scaled, m00 " << before << " -> " << column[0] << std::endl;
     }
 
+    bool codeMatches(PS2Runtime &runtime, uint32_t begin, uint32_t end, uint32_t expected)
+    {
+        const uint8_t *p = getMemPtr(runtime.memory().getRDRAM(), begin);
+        if (!p)
+            return false;
+        uint32_t hash = 0x811C9DC5u;
+        for (uint32_t n = 0; n < end - begin; ++n)
+            hash = (hash ^ p[n]) * 0x01000193u;
+        return hash == expected;
+    }
+
     void installWidescreen(PS2Runtime &runtime)
     {
         const float k = g_xScale.load();
         if (!(k < 1.0f))
             return; // 4:3: nothing is touched
-        bool match = false;
-        if (const uint8_t *p = getMemPtr(runtime.memory().getRDRAM(), kProjectionBuilder))
-        {
-            uint32_t hash = 0x811C9DC5u;
-            for (uint32_t n = 0; n < kProjectionEnd - kProjectionBuilder; ++n)
-                hash = (hash ^ p[n]) * 0x01000193u;
-            match = hash == kProjectionHash;
-        }
+        const bool match = codeMatches(runtime, kProjectionBuilder, kProjectionEnd, kProjectionHash);
         g_projectionOriginal = match && runtime.hasFunction(kProjectionBuilder) ? runtime.lookupFunction(kProjectionBuilder) : nullptr;
         const bool ok = g_projectionOriginal && runtime.replaceFunction(kProjectionBuilder, projectionBuilder);
         std::cout << "[kessen3] widescreen: aspect " << g_aspect << ", projection X scale " << k << " at 0x15BDB0: " // K3-ADDR-OK
@@ -78,10 +83,10 @@ namespace
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
-    // Overrides are added only with the run evidence that found the need (docs/plan.md). Two so far, plus the
+    // Overrides are added only with the run evidence that found the need (docs/plan.md). Three so far, plus the
     // optional widescreen one above (installed only when asked for).
-    constexpr size_t kOverrideCount = 3; // two always, plus the optional widescreen one
-    static_assert(kOverrideCount == 3, "update this count and docs/plan.md when adding an override");
+    constexpr size_t kOverrideCount = 4; // three always, plus the optional widescreen one
+    static_assert(kOverrideCount == 4, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
@@ -108,12 +113,31 @@ namespace
         ctx->pc = getRegU32(ctx, 31);
     }
 
+    // sceSifFreeSysMemory, the game's own libkernel copy. The IOP heap's init and allocate calls are the fork's host
+    // stand-ins, so the game's own "heap started" word stays -1 and this copy returns without freeing anything (also
+    // behind sceSifFreeIopHeap). In three RAM dumps of the silent scene after New Game the word was -1 and the voice
+    // buffer pointer 0 (docs/plan.md "VOICES"; which allocation fails is inferred). Same fix as Kessen II.
+    // The other users of that word are not overridden: the two QueryMem calls the game makes discard their answers,
+    // and the rest have no direct caller (static reading).
+    constexpr uint32_t kIopHeapFree = 0x00118708u;    // K3-ADDR-OK: sceSifFreeSysMemory
+    constexpr uint32_t kIopHeapFreeEnd = 0x00118780u; // K3-ADDR-OK
+    constexpr uint32_t kIopHeapFreeHash = 0xF0660A9Cu; // FNV-1a of the boot ELF's function
+
+    void installIopHeapFree(PS2Runtime &runtime)
+    {
+        const bool match = codeMatches(runtime, kIopHeapFree, kIopHeapFreeEnd, kIopHeapFreeHash);
+        const bool ok = match && runtime.replaceFunction(kIopHeapFree, ps2_stubs::sceSifFreeSysMemory);
+        std::cout << "[kessen3] override sceSifFreeSysMemory 0x118708 (host IOP heap): " // K3-ADDR-OK
+                  << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
+    }
+
     void applyKessen3(PS2Runtime &runtime)
     {
         std::cout << "[kessen3] override sceCdStandby 0x1225B0: " // K3-ADDR-OK: libcdvd copy
                   << (runtime.replaceFunction(0x001225B0u, cdStandby) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
         std::cout << "[kessen3] boot ELF recognised (SLUS_211.19); override sceCdReadDvdDualInfo 0x1227D0: " // K3-ADDR-OK: libcdvd copy
                   << (runtime.replaceFunction(0x001227D0u, cdReadDvdDualInfo) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
+        installIopHeapFree(runtime);
         installWidescreen(runtime);
     }
 }

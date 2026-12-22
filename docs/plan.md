@@ -524,3 +524,47 @@ work/saves/good-card. Public release work not started.
   after), median 60, longest 64 ms (first seconds) then <= 0.1 ms. User: off "skipping badly"; on "audio sounded good",
   a few very slight video pauses. The on-run counters show none after the start (max late 2 ms until the last line);
   cause unknown (guess: the test's screenshots every 10 s). The replay covers the movies only (~95 s).
+
+### Voices: IOP timer interrupt (ported from Kessen I, 2026-12-22; criteria written before any run)
+- Taken from Kessen I's patch: iop_timrman/intrman/timer_counter/memory and the serviceDue line (not its diagnostics,
+  cdvd sceCdBreak or SPU2 counters). Off: PS2X_IOP_TIMER_IRQ=0.
+- PASS (game): the log shows "[iop:timerirq] delivered" (if not, KOEISND does not use this path: lead wrong); user
+  hears the voices after New Game; music and effects unchanged to the ear; guest_vps median >= 59; no new underruns.
+- Built 2026-12-22 17:40 (fork, uncommitted). Codex: round 1 three findings (starved threads; idle skip crawling inside a
+  waiting handler; hold-limit expiry not in idle wake: rejected, skips are capped at the grant's target), round 2 no
+  issues. NOT YET RUN.
+- RUN play2 (user): NO voices; no [iop:timerirq] line: the lead was WRONG (KOEISND uses SetTimerHandler callbacks, which
+  already worked). Timer change removed before commit (kept: work/timer-irq-not-needed.patch). The silent scene is an
+  in-engine one (F12 shot), after the New Game movie.
+- Next lead: KOEISND imports cdvdman 39 (sceCdBreak), unimplemented here (returned 0). Add it (returns 1, from Kessen I).
+  PASS (game): log shows [iop:cdbreak]; user hears voices in the scene after the New Game movie.
+- RUN play3 (user): NO voices; no [iop:cdbreak] line: second lead also WRONG (the command was never called). The change
+  stays uncommitted (correct per PS2SDK, Codex clean, unused so far).
+- NEXT (needs the user's OK): one listening run with --spu2 pcsx2 and PS2X_IOP_TRACE_IMPORTS=0-200000
+  PS2X_IOP_TRACE_LIB=cdvdman PS2X_IOP_RPCLOG=1. Reading: voices heard = toolkit sound chip at fault; silent = the trace
+  shows whether the sound driver reads voice data during the scene and what the game asked it to do.
+
+## VOICES: diagnosis and plan (2026-12-22 ~18:05; Fable and Codex independently: work/codex/review-voices.md)
+- RUN play4 (user): silent with the PCSX2 sound chip too. F9 dumps: out/kessen3/Release/bugcaptures/1797979{433,703,799}.ram.
+- CAUSE (Fable; checked here: in all three dumps word 0x4549F8 = -1 and voice buffer pointer 0x5D729C = 0, size 0x4A000 at
+  0x5C2144, 4 voice lines listed; no sid 0x4b534e4a fn=17 in the log): sceSifInitIopHeap/Alloc are host stubs, the free
+  (game code 0x118708, wrapper 0x118780) is not: it sees "heap not started" and frees nothing, so the scene's re-allocation
+  of the voice buffer (FUN_00133540 frees and re-allocates; FUN_00137bd0 plays only if the pointer is non-zero) fails.
+  Inferred, not verified: which allocation fails (IOP arena full by arithmetic) and that voices are audible afterwards.
+- PLAN: (1) override 0x118708 with the host sceSifFreeSysMemory in app/k3_overrides.cpp (Kessen II pattern:
+  app/kessen2_overrides.cpp ~691; update kOverrideCount; hash guard; K3-ADDR-OK); check the other heap calls at
+  0x118890-0x118a68 that read the flag. (2) Codex review, build. (3) Listening run (ask first; --spu2 default) with
+  PS2X_IOP_TRACE_LIB=sysmem, F9 in the scene. PASS: 0x5D729C non-zero in the dump, sid 0x4b534e4a fn=17 in the log,
+  user hears voices. Pointer non-zero and fn=17 but silent: fault is in KOEISND fn17/SPU; no fn=17: scene script side
+  (Codex's list: fn23 handler, SOUNDRES bank contents).
+- State: fork has an uncommitted sceCdBreak change (iop_cdvd.cpp; correct, unused; remove its counter print before any
+  commit). docs/plan.md uncommitted. work/timer-irq-not-needed.patch = the set-aside timer change. Skip fix committed
+  (fork f337869, project 6d30b57), local only. Card: work/game/mc0, backups in work/play*/card-before.
+- DONE (1)-(2) 2026-12-22: override #3 sceSifFreeSysMemory 0x118708 (hash-guarded; kOverrideCount 4 incl. widescreen; Codex: no
+  issues, work/codex/review-heapfree.md). Other flag readers: QueryMaxFree/TotalFree (called once, results discarded), rest have no
+  direct caller: not overridden. Next: listening run.
+- RUN play5 (work/run61.ps1, user-approved and user-played): PASS by ear: the user hears the voices. Override 'installed';
+  sid 0x4b534e4a fn=17 in the log (4 calls; play4 had none). NOT checked: pointer 0x5D729C (no F9 capture this run).
+  One 5 s window dipped (guest_vps 49.2, 9 underruns at vsync 2047), 0 in the others; cause not looked at.
+- 2026-12-22 evening: committed and pushed to the two private repos (user). The sceCdBreak change went in as its own fork
+  commit without its counter print (it was correct per PS2SDK but not the cause of the silent voices).
