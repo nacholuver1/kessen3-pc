@@ -480,3 +480,19 @@ Kill criterion: out-of-range code targets => switch scaffold to K2. Not triggere
 - (real 11:18) RUN 20c (work/run57, clean-copy exe): FINDING: march order -> enemy position reached, enemy unit Yoshinari shown, enemy-general cutscene, hit counter at a barricade, one troop lost; battle 60.0 vps, 0 stalls, card unchanged. From ~t=630 the unit mills in water at the map edge (my cursor target, lup 8 s, was at the edge; troops 2500 for 13 min): probably the order, NOT verified against the console/PCSX2 -> open watch item. No duel or result screen. No further march runs.
 - (approx.) RUN 22b RESULT (work/run58): FAIL: wide_2d narrows text only; banner and map screen come apart (work/sheet58.png); 59.87 vps, card unchanged. Stays off; setting comment and docs/widescreen.md say not working. No further 2D runs this block.
 - (approx.) FABLE ANSWER: APPROVE commit+push (label wide_2d 'not working yet' in settings comment, README, help; stays off). LAPSE: 55b8968 was committed without a Fable answer (user's queue). No more game runs. Desk until 13:45: HD/AI table (exists: docs/ps2-unused-detail.md), why panels do not narrow (no K3 GS trace exists: code reading only), the water milling note, symptoms rows, final queue + fresh-session brief by 13:40.
+
+## Queue for the user (end of Auto Mode, 2026-12-22)
+- Listen to the sound (both engines) and play with a real controller, including a record/replay round trip and the sticks.
+- Judge widescreen (`--aspect 16:9`) and 3x resolution (`--internal-resolution 3`) in motion.
+- Optional, needs your go-ahead: AI upscaled textures/movies (downloads; no larger originals on the disc,
+  docs/ps2-unused-detail.md).
+- Still yours: publishing / making repos public, installs, the jump-table TOML public question, branch protection once public.
+- Lapse to know about: commit 55b8968 (the wide_2d switch) was made without asking Fable first; Codex had passed it.
+
+## Brief for a fresh session
+State: widescreen 3D and 3x resolution work (off by default); save/load work; clean-copy build passes.
+Open, in order: (1) wide_2d fails (docs/widescreen.md: F9 capture of ~6 battle and map frames, then K3 rules);
+(2) march milling in water (docs/agents/symptoms.md watch row: target the enemy camp itself, compare with PCSX2);
+(3) non-blocking log: mechanism tested, game benefit unproven; (4) unexercised: duel, result screen after a fought
+battle, later chapters. Test scripts work/run*.ps1 (run57 = march order, run50a/b = widescreen); good save in
+work/saves/good-card. Public release work not started.
