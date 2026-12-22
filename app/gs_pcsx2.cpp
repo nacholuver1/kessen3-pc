@@ -145,6 +145,24 @@ namespace kessen2
             // use the NTSC values libgraph writes when they are unset (values as in KillzoneRecomp).
             constexpr uint64_t kNtscSmode1 = 0x0000000740834504ull; // CMOD=2 (NTSC), LC=32
             constexpr uint64_t kNtscSyncv = 0x00C7800601A01801ull;  // VFP=1
+            {
+                // PS2X_GS_DISP_LOG=1: the display registers handed to kzgs, on change (diagnostic).
+                static const bool on = std::getenv("PS2X_GS_DISP_LOG") != nullptr;
+                static uint64_t last[6] = {~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull};
+                const uint64_t cur[6] = {r.pmode, r.smode2, r.dispfb1, r.display1, r.dispfb2, r.display2};
+                static uint32_t lines = 0u;
+                if (on && lines < 60u && std::memcmp(cur, last, sizeof(cur)) != 0)
+                {
+                    ++lines;
+                    std::memcpy(last, cur, sizeof(cur));
+                    const auto dw = [](uint64_t d) { return static_cast<unsigned long long>(((d >> 32) & 0xFFF) + 1); };
+                    const auto mg = [](uint64_t d) { return static_cast<unsigned long long>(((d >> 23) & 0xF) + 1); };
+                    std::fprintf(stderr, "[gs:privregs] PMODE=0x%llx SMODE2=0x%llx DISPFB1=0x%llx DISPLAY1=0x%016llx (DW+1=%llu MAG=%llu DH+1=%llu) DISPFB2=0x%llx DISPLAY2=0x%016llx (DW+1=%llu MAG=%llu)\n",
+                                 static_cast<unsigned long long>(cur[0]), static_cast<unsigned long long>(cur[1]), static_cast<unsigned long long>(cur[2]),
+                                 static_cast<unsigned long long>(cur[3]), dw(cur[3]), mg(cur[3]), static_cast<unsigned long long>(((cur[3] >> 44) & 0x7FF) + 1),
+                                 static_cast<unsigned long long>(cur[4]), static_cast<unsigned long long>(cur[5]), dw(cur[5]), mg(cur[5]));
+                }
+            }
             put64(0x000, r.pmode);
             put64(0x010, r.smode1 ? r.smode1 : kNtscSmode1);
             put64(0x020, r.smode2);
@@ -668,6 +686,17 @@ namespace kessen2
                         g_frame[i] = 0xFF;
                     frameTiming(0, t0, t1);
                     frameTiming(1, t1, std::chrono::steady_clock::now());
+                    {
+                        // PS2X_PRESENT_GEOM_LOG=1: readback target and result, on change (diagnostic).
+                        static const bool geomLog = std::getenv("PS2X_PRESENT_GEOM_LOG") != nullptr;
+                        static int lw = -1, lh = -1, lt0 = -1, lt1 = -1;
+                        if (geomLog && (w != lw || h != lh || target.first != lt0 || target.second != lt1))
+                        {
+                            lw = w; lh = h; lt0 = target.first; lt1 = target.second;
+                            std::fprintf(stderr, "[gs:readback] seq=%llu target=%dx%d scaled=%d result=%dx%d\n",
+                                         static_cast<unsigned long long>(seq), target.first, target.second, scaled ? 1 : 0, w, h);
+                        }
+                    }
                     g_frameWidth = static_cast<uint32_t>(w);
                     g_frameHeight = static_cast<uint32_t>(h);
                     g_frameSeq = seq;
