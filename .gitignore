@@ -51,6 +51,12 @@ external/ffmpeg/
 external/_deps/
 
 # Third-party trees: pins recorded in docs/plan.md and THIRD_PARTY_NOTICES.md; the fork is its own repo
-/external/
+/external/*
+!/external/PS2Recomp
+!/external/kzgs
+!/external/kzspu2
+!/external/kzvu
+/external/kzgs/deps/
+/external/kzgs/build/
 /out/
 analysis/k3_jumptables.json
