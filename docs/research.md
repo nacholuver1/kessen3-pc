@@ -139,3 +139,24 @@ Existing work on Kessen III: **none found.**
 - Lessons for us: (1) the mVU flag hack matches the COP2 MAC-flag risk at the 4 `cfc2 vi17` sites (plan.md): check each;
   (2) movie bottom-line flicker with the hardware GS (kzgs): watch the first movie, check if it is the video buffer's
   last lines (crop/height) before blaming the renderer; (3) no known game-breaking bug, but evidence is thin.
+
+## 6. Re-check for save, audio, movie and frame rate (2026-12-22)
+
+Read with `gh` (titles, descriptions, merge state; diffs not reviewed). PRs/issues updated since 2026-12-21: only
+#491, #492 (already above) and #493; no issues. **Upstream main has moved past our base `ccc1655f`:** many PRs were
+merged on 2026-12-11 and #489 on 2026-12-20; our fork does not have them as upstream commits (our own versions may
+overlap). The older PRs below were not in the pages read on 2026-12-21.
+
+| Blocker | Who hit it | Existing fix (PR/commit, licence GPL-3.0) | Take it or write our own |
+|---|---|---|---|
+| Save: memory-card slot other than 0 reported "no card" | upstream contributor | [#174](https://github.com/ran-j/PS2Recomp/pull/174) open | Not needed now (K3 saves and loads); only if a second slot/multitap is used |
+| Audio: game's own LIBSD silent without SPU2 emulation | upstream contributor | [#308](https://github.com/ran-j/PS2Recomp/pull/308) open | Not needed: our base has SPU2; kzspu2 is the alternative |
+| Audio/timing: IOP timer periods drift by interrupt latency | upstream | [#447](https://github.com/ran-j/PS2Recomp/pull/447) merged 2026-12-11 | Check our `iop timrman`; take if missing (small, sound-driver timing) |
+| Movie: plays too fast (GetPicture not paced to the stream's rate) | upstream contributor | [#175](https://github.com/ran-j/PS2Recomp/pull/175) open | Only if movies run fast or drift from sound; compare with PCSX2 first |
+| Movie: game feeds the stream from the IOP side | upstream contributor | [#178](https://github.com/ran-j/PS2Recomp/pull/178) open | Not needed (K3 demuxes through sceMpeg) |
+| Movie: another game's hard-coded addresses in the IPU stubs | upstream (the K2 open item above) | [#324](https://github.com/ran-j/PS2Recomp/pull/324) open | Take, or remove the addresses ourselves; verify ours first |
+| Movie: no EE IPU core | upstream contributor | [#345](https://github.com/ran-j/PS2Recomp/pull/345) open | Not needed with the libmpeg HLE |
+| Frame rate: slow phase repaid as faster-than-real time | upstream contributor | [#332](https://github.com/ran-j/PS2Recomp/pull/332) open (listed above; 13 lines) | Take if the game speeds up after loads |
+| Video mode read back wrong (`sceGsGetGParam` layout) | upstream | [#493](https://github.com/ran-j/PS2Recomp/pull/493) open, 2026-12-21 | Check whether K3 calls it; small |
+| DMA chains cut at a tag cap; scratchpad bit dropped | upstream (supersedes the #417 lead above) | [#313](https://github.com/ran-j/PS2Recomp/pull/313) merged 2026-12-11 | Compare the scratchpad-address part with our cap lift |
+| Other merged 2026-12-11: kernel return values (#458-#460), VIF MPG wrap (#437), VU1 EFU numbering (#312), CVT.S.W rounding (#457), PSLLH shift (#443) | upstream | merged | Candidates for the next base update; not a current symptom |
