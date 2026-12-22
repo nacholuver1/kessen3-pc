@@ -15,6 +15,7 @@
 #include "game_code.h"
 #include "ps2_runtime.h"
 
+#include "async_log.h"
 #include "ee_sampler.h"
 #include "gs_pcsx2.h"
 #include "input_record.h"
@@ -299,6 +300,7 @@ static void dumpThreads(PS2Runtime &runtime)
 
 int main(int argc, char *argv[])
 {
+    kessen2::asyncLogStart(); // before any output
     Options opt;
     if (!parseArgs(argc, argv, opt))
         return 2;
@@ -483,6 +485,7 @@ int main(int argc, char *argv[])
                 {
                     std::cout << "[kessen3] did not stop in time, exiting" << std::endl;
                     std::cout.flush();
+                    kessen2::asyncLogFinish(); // _Exit runs no destructors
                     std::_Exit(3);
                 } });
         }
@@ -536,5 +539,6 @@ int main(int argc, char *argv[])
     }
     std::cout.flush();
     std::cerr.flush();
+    kessen2::asyncLogFinish(); // _Exit runs no destructors
     std::_Exit(0);
 }

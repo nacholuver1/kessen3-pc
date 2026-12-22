@@ -1,4 +1,5 @@
 #include "win_platform.h"
+#include "async_log.h"
 #include "sysinfo.h"
 
 #ifndef NOMINMAX
@@ -177,6 +178,7 @@ namespace kessen2
         // out twice a second: an Alt+F4 or a crash must not lose the log (2026-12-01: a played session left 0 bytes).
         if (!_wfreopen(file.wstring().c_str(), L"w", stdout))
             return;
+        asyncLogStreamsReopened();
         _dup2(_fileno(stdout), _fileno(stderr));
         if (const intptr_t h = _get_osfhandle(_fileno(stdout)); h != -1)
         {
