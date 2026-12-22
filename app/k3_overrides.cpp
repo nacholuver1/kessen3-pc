@@ -29,7 +29,7 @@ namespace
     // two inner calls (scheduler checkpoint) and resume through other table slots; column 0 is already written
     // then and the rest multiplies from the left, so this still scales exactly once.
     constexpr uint32_t kProjectionBuilder = 0x0015BDB0u; // K3-ADDR-OK: perspective builder
-    // The whole builder as the boot ELF has it (0x15BDB0..0x15BFE0), FNV-1a: any other code stays 4:3.
+    // The whole builder as the boot ELF has it (0x15BDB0..0x15BFE0), FNV-1a: any other code stays 4:3. K3-ADDR-OK
     constexpr uint32_t kProjectionEnd = 0x0015BFE0u; // K3-ADDR-OK
     constexpr uint32_t kProjectionHash = 0x79AFC55Eu;
     bool g_widescreenInstalled = false;
@@ -80,8 +80,8 @@ namespace
     };
     // Overrides are added only with the run evidence that found the need (docs/plan.md). Two so far, plus the
     // optional widescreen one above (installed only when asked for).
-    constexpr size_t kOverrideCount = 2;
-    static_assert(kOverrideCount == 2, "update this count and docs/plan.md when adding an override");
+    constexpr size_t kOverrideCount = 3; // two always, plus the optional widescreen one
+    static_assert(kOverrideCount == 3, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
