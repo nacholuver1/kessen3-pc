@@ -1,0 +1,56 @@
+# Game data: never committed (see CLAUDE.md)
+/game/
+*.iso
+*.bin
+*.cue
+*.img
+*.mdf
+*.chd
+*.elf
+*.ELF
+*.irx
+*.IRX
+SLUS_*
+SLES_*
+SLPM_*
+*.BNS
+*.CNS
+*.pss
+*.PSS
+# AI-upscaled movies made from the player's disc (app/ai_movies.cpp) and the tools that make them
+movies/
+*.mp4
+tools/realesrgan/
+*.mcd
+*.ps2
+
+# Generated (recompiled) code and build output
+/generated/
+/out/
+/build/
+
+# Scratch shared by Bash and PowerShell
+/work/
+
+# Local tool settings
+.claude/settings.local.json
+.vs/
+
+# Runtime logs written to the working folder
+ps2_log.txt
+*.log
+__pycache__/
+external/pcsx2/
+
+# stray screenshots
+/screenshot*.png
+
+# Local copies of big third-party trees (stage 1; copied from Kessen I PC, never committed)
+external/kzgs/deps/
+external/ffmpeg/
+external/_deps/
+
+# Third-party trees: pins recorded in docs/plan.md and THIRD_PARTY_NOTICES.md; the fork is its own repo
+/external/
+/out/
+analysis/k3_jumptables.json

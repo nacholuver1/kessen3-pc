@@ -1,0 +1,31 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Kessen III",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Kessen III disc for the PlayStation 2, USA (SLUS-21119), as a disc image (.iso).",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "iso9660": "SLUS_211.19"
+      }
+    }
+  ],
+  "start": {
+    "program": [
+      "kessen3.exe"
+    ],
+    "args": [
+      "--iso",
+      "{input:game}"
+    ]
+  }
+}

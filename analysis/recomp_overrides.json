@@ -1,0 +1,25 @@
+{
+ "format": 1,
+ "about": "Overrides for the recompiler config, read by tools/py/make_recomp_config.py. Addresses, instruction words and reasons only; the reasons are documented in make_recomp_config.py.",
+ "skip": [],
+ "extra_stubs": [],
+ "unbind": [
+  {
+   "entry": "fabs@0x00120510",
+   "why": "double fabs: soft-float ABI in GPRs, the host handler reads $f12 (Kessen II finding; same Metrowerks libc, confirm with --selftest)"
+  },
+  {
+   "entry": "rand@0x0012B2D8",
+   "why": "host generator differs and ignores the seed the game keeps (Kessen II finding)"
+  },
+  {
+   "entry": "_mbtowc_r@0x001292F0",
+   "why": "host returns 0 for n=0 where newlib returns -1 (Kessen II finding)"
+  },
+  {
+   "entry": "__ieee754_rem_pio2f@0x0011EE80",
+   "why": "host loses precision for large angles (Kessen II finding)"
+  }
+ ],
+ "patches": []
+}
