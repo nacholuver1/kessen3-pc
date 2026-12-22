@@ -29,6 +29,8 @@ uint64_t ps2xDmaPerfNs() noexcept;                  // fork: ps2_memory.cpp (dia
 void ps2xDmaSendPerf(uint64_t out[2]) noexcept;     // fork: ps2_memory.cpp (longest send, sends > 16.7 ms)
 void ps2xEeSchedPerfCounters(uint64_t out[3]) noexcept; // fork: EeScheduler.cpp (re-anchors, max late, idle)
 void ps2xEeSyncAccessCounters(uint64_t out[5]) noexcept; // fork: ps2_memory.cpp (VU1-thread sync points)
+void ps2xCdHostReadCounters(uint64_t out[3]) noexcept;   // fork: Stubs/CD.cpp (host disc reads, total ns, longest)
+void ps2xCdPerfCounters(uint64_t out[5]) noexcept;       // fork: Stubs/CD.cpp (game CD calls, stream waits)
 
 namespace kessen2
 {
@@ -46,6 +48,8 @@ namespace kessen2
             uint64_t dmaSend[2] = {}; // longest send ns (since last sample), sends > 16.7 ms (total)
             uint64_t sched[3] = {};   // re-anchored VBlanks (total), max VBlank lateness ns (since last), idle ns
             uint64_t sync[5] = {};    // EE accesses: VU1 memory, VIF1 regs, DMA ch1 regs, D_STAT, GS priv regs
+            uint64_t cd[3] = {};     // disc reads (total), read time ns (total), longest read ns (since last)
+            uint64_t cdCalls[5] = {}; // sceCdRead calls, sectors, stream reads, stream waits, VBlanks waited
             uint64_t vu1Programs = 0, vu1Ns = 0;
             uint64_t gsPackets[4] = {}, gsNs[4] = {};
         };
@@ -65,6 +69,8 @@ namespace kessen2
             ps2xDmaSendPerf(s.dmaSend);
             ps2xEeSchedPerfCounters(s.sched);
             ps2xEeSyncAccessCounters(s.sync);
+            ps2xCdHostReadCounters(s.cd);
+            ps2xCdPerfCounters(s.cdCalls);
             vu1PerfCounters(s.vu1Programs, s.vu1Ns);
             gsPerfCounters(s.gsPackets, s.gsNs);
             return s;
@@ -131,6 +137,17 @@ namespace kessen2
                              static_cast<unsigned long long>(now.vsync), rate(now.sync[0], last.sync[0]),
                              rate(now.sync[1], last.sync[1]), rate(now.sync[2], last.sync[2]),
                              rate(now.sync[3], last.sync[3]), rate(now.sync[4], last.sync[4]));
+                // Disc reads run on the EE thread: a long one stalls the game with a quiet CPU.
+                std::fprintf(stderr,
+                             "[perf:cd] vsync=%llu reads=%llu read_ms=%.1f max_read_ms=%.1f cdread=%llu stream_reads=%llu "
+                             "stream_waits=%llu wait_vblanks=%llu\n",
+                             static_cast<unsigned long long>(now.vsync),
+                             static_cast<unsigned long long>(now.cd[0] - last.cd[0]),
+                             static_cast<double>(now.cd[1] - last.cd[1]) / 1e6, static_cast<double>(now.cd[2]) / 1e6,
+                             static_cast<unsigned long long>(now.cdCalls[0] - last.cdCalls[0]),
+                             static_cast<unsigned long long>(now.cdCalls[2] - last.cdCalls[2]),
+                             static_cast<unsigned long long>(now.cdCalls[3] - last.cdCalls[3]),
+                             static_cast<unsigned long long>(now.cdCalls[4] - last.cdCalls[4]));
                 if (const std::string frame = frameStatsLine(); !frame.empty())
                     std::fprintf(stderr, "%s\n", frame.c_str());
                 last = now;
