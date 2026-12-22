@@ -20,6 +20,9 @@ See `docs/plan.md` for what was measured and how, and `docs/agents/symptoms.md` 
 On a normal start the program writes `kessen3.ini` beside itself (window size, internal resolution, anti-aliasing,
 filtering, volume, sound engine, key bindings). The defaults show the original 640x448 4:3 picture.
 
+`aspect = 16:9` (or `--aspect 16:9`) widens the 3D view; menus and on-screen displays are stretched. The
+`wide_2d` option, meant to keep those in shape, is **not working yet** on this game: leave it off.
+
 ## Building
 
 `tools/clone-check.sh <new-folder>` clones, fetches the PCSX2 sources and libraries, configures and builds the

@@ -31,3 +31,10 @@ corners), what is a full-screen effect (leave stretched), what tracks the 3D wor
 ## Check in a run
 Same scene at 4:3 and 16:9: circles and figures keep their proportions, more terrain is visible at the sides,
 no popping or holes at the edges; log lines `[kessen3] widescreen: ... installed` and `first projection scaled`.
+
+## wide_2d trial (2026-12-22, run 58): FAIL, stays off
+`--aspect 16:9 --wide-2d true` with Kessen II's GS rewriter: 59.9 vps, but only part of the 2D is narrowed.
+Text glyphs are narrowed; panel backgrounds, frames and the minimap are not. The unit banner's pieces separate,
+and on the START map screen text and button icons shift off their panels. So Kessen III's panels do not arrive
+the way the rewriter classifies 2D. Next step: a short bounded GS capture (a full run is tens of GB) of one HUD
+frame and one map frame, classified like Kessen II's `work/ws/classify2d.py`, then Kessen III rules.

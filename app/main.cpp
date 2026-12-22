@@ -233,7 +233,7 @@ namespace
                              "[--shots-dir <folder> [--shot-every N]] [--selftest]\nsettings for this run:";
                 for (const char *f : kSettingFlags)
                     std::cerr << " " << f;
-                std::cerr << "\n";
+                std::cerr << "\n(--wide-2d is not working yet on this game)\n";
                 return false;
             }
         }
