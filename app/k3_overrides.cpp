@@ -21,9 +21,9 @@ namespace
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
-    // Overrides are added only with the run evidence that found the need (docs/plan.md). One so far.
-    constexpr size_t kOverrideCount = 1;
-    static_assert(kOverrideCount == 1, "update this count and docs/plan.md when adding an override");
+    // Overrides are added only with the run evidence that found the need (docs/plan.md). Two so far.
+    constexpr size_t kOverrideCount = 2;
+    static_assert(kOverrideCount == 2, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
@@ -40,8 +40,20 @@ namespace
         ctx->pc = getRegU32(ctx, 31);
     }
 
+    // sceCdStandby (the analyser's name for the game's libcdvd 3.0 copy at the address in applyKessen3): the game's disc check
+    // loops `do r = sceCdStandby(); while (r != 0)` (run 4, 2026-12-21: game thread parked at the loop). The game's own
+    // code returns 0 when the drive is already ready (NcmdDiskReady == 6) and the host's shared stub returns 1 always
+    // ("command issued"), so the loop never ended. With no drive to wait for the answer is "ready": 0.
+    void cdStandby(uint8_t *, R5900Context *ctx, PS2Runtime *)
+    {
+        ctx->r[2] = _mm_setzero_si128();
+        ctx->pc = getRegU32(ctx, 31);
+    }
+
     void applyKessen3(PS2Runtime &runtime)
     {
+        std::cout << "[kessen3] override sceCdStandby 0x1225B0: " // K3-ADDR-OK: libcdvd copy
+                  << (runtime.replaceFunction(0x001225B0u, cdStandby) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
         std::cout << "[kessen3] boot ELF recognised (SLUS_211.19); override sceCdReadDvdDualInfo 0x1227D0: " // K3-ADDR-OK: libcdvd copy
                   << (runtime.replaceFunction(0x001227D0u, cdReadDvdDualInfo) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
     }

@@ -19,7 +19,7 @@ Kessen I (`F:\Kessen\k1proj`). Rules and KB: `D:\Tools\ai-home\recomp-references
 
 ## Layout (grows as we build)
 - `docs/plan.md` plan and measured facts; `docs/research.md` known-blockers survey; `docs/agents/symptoms.md` bug table.
-- `external/PS2Recomp` fork (local clone of Kessen II's, branch kessen2-next); kzvu/kzgs/kzspu2/pcsx2 to be added from Kessen II.
+- `external/PS2Recomp` fork (local clone of Kessen II's, branch kessen3); kzvu/kzgs/kzspu2/pcsx2 to be added from Kessen II.
 - `tools/` copied from Kessen II (content check, SOP guard hook, Ghidra scripts, py pipeline); Kessen-II-specific
   names in them must be reviewed before use.
 - `work/game/` extracted ELF, IRX modules (local only).
