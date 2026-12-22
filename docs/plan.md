@@ -496,3 +496,31 @@ Open, in order: (1) wide_2d fails (docs/widescreen.md: F9 capture of ~6 battle a
 (3) non-blocking log: mechanism tested, game benefit unproven; (4) unexercised: duel, result screen after a fought
 battle, later chapters. Test scripts work/run*.ps1 (run57 = march order, run50a/b = widescreen); good save in
 work/saves/good-card. Public release work not started.
+
+## User play 1 (2026-12-22 ~17:20, widescreen, 3x, standard sound; work/play1: log, input.rec, card-before)
+- Heard: 3 skips in the opening movie audio; after New Game, hooves audible but no character voices.
+- Skips (correlation, not proven): the underruns at vsync 3279/3874/4168 each follow a host disc read of 114-131 ms
+  (perf:cd max_read_ms at 3292/3888/4183). A later cluster (10 underruns near vsync 9797) was not reported.
+- Voices (lead, not proven): KOEISND.IRX imports timrman; this fork lacks Kessen I's IOP timer-interrupt delivery
+  (same symptom there; F:\Kessen\k1proj patches/ps2recomp-k1-on-a7e07ff.patch, PS2X_IOP_TIMER_IRQ, user-confirmed).
+- Battle music: not tested here. Kessen II's silent-music cause (IOP heap free leak) stays a watch item (research.md).
+
+### Skips: disc read-ahead (started 2026-12-22 ~17:50; criteria written before any run)
+- Cause hypothesis: each host disc read opens the ISO anew and waits on F: (spinning ST500LM012); 114-131 ms reads preceded
+  the three underruns. Change: background read-ahead in the fork (cached 256 KB chunks, 8 MB ahead). Off: PS2X_CD_READAHEAD=0.
+- Test injection: PS2X_CD_STALL_MS=N delays one physical disc read by N ms every 3 s (both arms).
+- PASS (stand-alone harness): every read byte-identical to a plain read, including past end of file; with 150 ms injected on
+  EVERY physical read, a paced sequential stream after its first 1 s never waits more than 20 ms; with read-ahead off the same
+  stream waits >= 150 ms (control).
+- PASS (game, replay of work/play1/input.rec, needs the user's OK): N=400, two runs, ~100 s. Read-ahead off: at least 2
+  underruns after vsync 900 (else the test cannot tell them apart: inconclusive). On: none attributable (0 after vsync 900
+  outside stream starts), no off-course, guest_vps median >= 59.
+- Built 2026-12-22 17:32 (fork DiscReadAhead.cpp, uncommitted). Harness PASS (work/cdtest): 6,000 mixed reads identical on a
+  small file and on the disc; 150 ms on every read, two readers: 0 of 238 waits over 20 ms after 1 s (off: 55 of 55).
+  First attempt FAILED (6 of 216; one reader starved, fixed by fetching the nearest missing chunk first). Codex: 5 rounds
+  to "no issues" (rejected: cache keyed by path; the disc file never changes). NOT yet run in the game.
+- RUN 60 (work/run60off, run60on; replay of play1, 400 ms stall every 3 s, user-approved): PASS. Off: 31 underruns
+  (27 after vsync 900), guest_vps median 51.3, longest game-side read 401 ms. On: 2 (both before vsync 300, none
+  after), median 60, longest 64 ms (first seconds) then <= 0.1 ms. User: off "skipping badly"; on "audio sounded good",
+  a few very slight video pauses. The on-run counters show none after the start (max late 2 ms until the last line);
+  cause unknown (guess: the test's screenshots every 10 s). The replay covers the movies only (~95 s).
