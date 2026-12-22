@@ -11,7 +11,9 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 URL=https://github.com/PCSX2/pcsx2-windows-dependencies/releases/download/latest-windows-dependencies/pcsx2-windows-dependencies.7z
-SHA256=c74f3608e7aba8f10aea7b71e829667de2d282ab1d98ca4e8ba04749697a4da6   # published 2026-11-21, 173,760,352 bytes
+# Earlier pin: c74f3608e7aba8f10aea7b71e829667de2d282ab1d98ca4e8ba04749697a4da6 (published 2026-11-21,
+# 173,760,352 bytes; no longer served, the tag is a moving one). Current pin published 2026-12-05.
+SHA256=976078f58b23ad2b48b3d9645836ae19cd3046ba3df8f540743b76d55c9f54fa
 SEVENZIP=${K3_7Z:-"/c/Program Files/7-Zip/7z.exe"}
 DIR="$ROOT/external/kzgs/deps"
 ARCHIVE="$DIR/pcsx2-windows-dependencies.7z"
