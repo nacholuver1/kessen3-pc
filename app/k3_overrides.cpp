@@ -4,24 +4,82 @@
 #include "kessen2_overrides.h"
 
 #include "game_overrides.h"
+#include "player.h"
 #include "ps2_runtime.h"
+#include "ps2_runtime_macros.h"
 #include "wide2d.h"
 
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <iostream>
+
+void ps2SetDisplayAspect(float aspect); // fork, ps2_runtime.cpp
 
 namespace
 {
     std::atomic<bool> g_idleSkip{true};
     std::atomic<float> g_xScale{1.0f};
+    float g_aspect = 4.0f / 3.0f;
+
+    // Widescreen (Hor+), off unless --aspect / "aspect" asks for wider than 4:3 (docs/widescreen.md).
+    // The game's one perspective builder writes (projection x scale) whose X scale has a numerator of 1.0, then
+    // multiplies further matrices onto it from the left. Those leave a column scale in place, so multiplying
+    // column 0 of its output by k is the same as that numerator being k. The function can leave early at its
+    // two inner calls (scheduler checkpoint) and resume through other table slots; column 0 is already written
+    // then and the rest multiplies from the left, so this still scales exactly once.
+    constexpr uint32_t kProjectionBuilder = 0x0015BDB0u; // K3-ADDR-OK: perspective builder
+    // The whole builder as the boot ELF has it (0x15BDB0..0x15BFE0), FNV-1a: any other code stays 4:3.
+    constexpr uint32_t kProjectionEnd = 0x0015BFE0u; // K3-ADDR-OK
+    constexpr uint32_t kProjectionHash = 0x79AFC55Eu;
+    bool g_widescreenInstalled = false;
+    PS2Runtime::RecompiledFunction g_projectionOriginal = nullptr;
+
+    void projectionBuilder(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t matrix = getRegU32(ctx, 4);
+        g_projectionOriginal(rdram, ctx, runtime);
+        uint8_t *p = getMemPtr(rdram, matrix);
+        if (!p)
+            return;
+        float column[4];
+        std::memcpy(column, p, sizeof(column));
+        const float k = g_xScale.load(std::memory_order_relaxed), before = column[0];
+        for (float &v : column)
+            v = FPU_MUL_S(v, k);
+        std::memcpy(p, column, sizeof(column));
+        static std::atomic<bool> logged{false};
+        if (!logged.exchange(true))
+            std::cout << "[kessen3] widescreen: first projection scaled, m00 " << before << " -> " << column[0] << std::endl;
+    }
+
+    void installWidescreen(PS2Runtime &runtime)
+    {
+        const float k = g_xScale.load();
+        if (!(k < 1.0f))
+            return; // 4:3: nothing is touched
+        bool match = false;
+        if (const uint8_t *p = getMemPtr(runtime.memory().getRDRAM(), kProjectionBuilder))
+        {
+            uint32_t hash = 0x811C9DC5u;
+            for (uint32_t n = 0; n < kProjectionEnd - kProjectionBuilder; ++n)
+                hash = (hash ^ p[n]) * 0x01000193u;
+            match = hash == kProjectionHash;
+        }
+        g_projectionOriginal = match && runtime.hasFunction(kProjectionBuilder) ? runtime.lookupFunction(kProjectionBuilder) : nullptr;
+        const bool ok = g_projectionOriginal && runtime.replaceFunction(kProjectionBuilder, projectionBuilder);
+        std::cout << "[kessen3] widescreen: aspect " << g_aspect << ", projection X scale " << k << " at 0x15BDB0: " // K3-ADDR-OK
+                  << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
+        g_widescreenInstalled = ok;
+    }
 
     struct Override
     {
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
-    // Overrides are added only with the run evidence that found the need (docs/plan.md). Two so far.
+    // Overrides are added only with the run evidence that found the need (docs/plan.md). Two so far, plus the
+    // optional widescreen one above (installed only when asked for).
     constexpr size_t kOverrideCount = 2;
     static_assert(kOverrideCount == 2, "update this count and docs/plan.md when adding an override");
 
@@ -56,6 +114,7 @@ namespace
                   << (runtime.replaceFunction(0x001225B0u, cdStandby) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
         std::cout << "[kessen3] boot ELF recognised (SLUS_211.19); override sceCdReadDvdDualInfo 0x1227D0: " // K3-ADDR-OK: libcdvd copy
                   << (runtime.replaceFunction(0x001227D0u, cdReadDvdDualInfo) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
+        installWidescreen(runtime);
     }
 }
 
@@ -70,9 +129,22 @@ namespace kessen2
     {
         if (!std::isfinite(aspect) || aspect <= 0.0f)
             aspect = 4.0f / 3.0f;
-        g_xScale.store((4.0f / 3.0f) / aspect); // no projection hook yet: kept for the log only
+        g_aspect = aspect;
+        g_xScale.store((4.0f / 3.0f) / aspect);
+        ps2SetDisplayAspect(aspect); // before initialize(): the window opens at this shape
         wide2d::setShownAspect(aspect);
-        std::cout << "[kessen3] aspect " << aspect << " (no widescreen hook in stage 1)" << std::endl;
+    }
+
+    void widescreenFallback()
+    {
+        if (g_widescreenInstalled || !(g_xScale.load() < 1.0f))
+            return;
+        std::cout << "[kessen3] widescreen: not available, picture stays 4:3" << std::endl;
+        g_aspect = 4.0f / 3.0f;
+        g_xScale.store(1.0f);
+        ps2SetDisplayAspect(g_aspect);
+        wide2d::setShownAspect(g_aspect);
+        playerSetAspect(g_aspect);
     }
 
     Stats stats() { return Stats{}; }

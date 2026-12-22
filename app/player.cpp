@@ -73,8 +73,8 @@ namespace kessen2
             const int mw = GetMonitorWidth(m), mh = GetMonitorHeight(m);
             const Settings &s = activeSettings();
             int w = s.resWidth, h = s.resHeight;
-            if (w <= 0 || h <= 0) // "Desktop": the native 640x448 window the runtime opens
-                w = 640, h = 448;
+            if (w <= 0 || h <= 0) // "Desktop": the native 640x448 window the runtime opens (widened with a wide aspect)
+                w = g_aspect > 4.0f / 3.0f + 0.001f ? int(kSrcHeight * g_aspect + 0.5f) : 640, h = 448;
             if (w > mw || h > mh - 40) // never larger than the screen
             {
                 const float k = std::min(float(mw) / w, float(mh - 40) / h);
@@ -373,6 +373,14 @@ namespace kessen2
         if (s.keys != d.keys || s.pad != d.pad || s.mouse)
             setInputMapper(mapInput);
         g_ps2xPadActDirect = actDirect;
+    }
+
+    void playerSetAspect(float aspect)
+    {
+        g_aspect = g_shownAspect = aspect;
+        // The window is already open (the runtime opens it before the ELF loads): reshape a windowed one.
+        if (g_active && IsWindowReady() && activeSettings().display == DisplayMode::Windowed)
+            setWindowed();
     }
 
     bool playerActive() { return g_active; }

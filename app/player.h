@@ -13,6 +13,7 @@ namespace kessen2
 
     // Player mode: activeSettings() apply. Call before the runtime's window opens.
     void playerConfigure(float aspect, bool persistHotkeys); // persistHotkeys: off in test runs
+    void playerSetAspect(float aspect);                      // changes the picture shape after playerConfigure (widescreen fallback)
     bool playerActive();
 
     void playerWindowInit();               // the runtime's window just opened (window thread)

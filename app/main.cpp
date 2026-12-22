@@ -83,7 +83,7 @@ namespace
     const char *const kSettingFlags[] = {
         "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
         "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
-        "--present-new-only", "--rumble", "--ee-loop-cycles"};
+        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect"};
 
     struct WideArgs
     {
@@ -333,7 +333,6 @@ int main(int argc, char *argv[])
     const bool testRun = opt.seconds > 0 || opt.replay || opt.selfTest || kessen2::hasInputScript();
     kessen2::Settings s = kessen2::loadSettings(!testRun, opt.overrides);
     // Kessen II features keyed to its game addresses or textures stay off, whatever the file says.
-    s.aspect = "4:3";
     s.buttonIcons = s.menuFont = s.battleHud = "original";
     kessen2::activeSettings() = s;
     // Environment switches, set only for non-default values; a switch set by hand wins.
@@ -355,9 +354,12 @@ int main(int argc, char *argv[])
     setEnv(s.eeLoopCycles != d.eeLoopCycles, "PS2X_LOOP_CYCLES", std::to_string(s.eeLoopCycles));
     if (!opt.spu2Set && s.soundEngine == "pcsx2")
         opt.spu2 = kessen2::Spu2Engine::Pcsx2;
+    // Widescreen: never narrower than the game's own 4:3 (also the default and every unknown value).
+    const float aspect = std::max(4.0f / 3.0f, kessen2::effectiveAspect(s));
+    const bool wide = aspect > 4.0f / 3.0f + 0.001f;
     // The window features (display mode, volume, F1/F12, ...): normal runs, and test runs that ask for a setting.
     if (!testRun || !opt.overrides.empty())
-        kessen2::playerConfigure(4.0f / 3.0f, !testRun);
+        kessen2::playerConfigure(wide ? aspect : 4.0f / 3.0f, !testRun);
 
     std::atomic<bool> done{false};
     std::thread watchdog;
@@ -371,6 +373,8 @@ int main(int argc, char *argv[])
     try
     {
         kessen2::setIdleSkip(opt.idleSkip);
+        if (wide)
+            kessen2::setAspect(aspect); // before initialize() (window shape) and loadELF (the projection override)
         kessen2::installSpu2(opt.spu2); // before the runtime exists: its IOP emulator looks for the host SPU2 when it starts
         {
             std::string gameCodeError;
@@ -437,6 +441,7 @@ int main(int argc, char *argv[])
             std::cerr << "[kessen3] could not load " << opt.elf.string() << "\n";
             return 1;
         }
+        kessen2::widescreenFallback(); // the override installs inside loadELF, and only for the known code
         PS2Runtime::IoPaths paths = PS2Runtime::getIoPaths();
         paths.cdImage = std::filesystem::absolute(opt.iso);
         PS2Runtime::setIoPaths(paths);

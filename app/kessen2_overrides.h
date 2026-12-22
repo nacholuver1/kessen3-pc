@@ -19,6 +19,7 @@ namespace kessen2
         uint64_t framesReleased = 0; // polls that found the flag clear (one per game frame)
         uint64_t slowFrames = 0;     // game frames that took 3 or more VBlanks (missed the 30 fps pace)
     };
+    void widescreenFallback(); // back to 4:3 if the projection override did not install
     Stats stats();
 
     // Frame-rate test hooks (PS2X_ANIM_SCALE=1): the event-overlay timeline hook needs the overlay tables, so call
