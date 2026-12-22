@@ -12,7 +12,7 @@ namespace kessen2
     struct Settings;
 
     // Player mode: activeSettings() apply. Call before the runtime's window opens.
-    void playerConfigure(float aspect);
+    void playerConfigure(float aspect, bool persistHotkeys); // persistHotkeys: off in test runs
     bool playerActive();
 
     void playerWindowInit();               // the runtime's window just opened (window thread)

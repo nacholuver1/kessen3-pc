@@ -6,6 +6,9 @@
 //   kessen3 --iso <disc.iso> [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup]
 //           [--probe LIST] [--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu (default pcsx2)] [--spu2 toolkit|pcsx2]
 //           [--input SCRIPT] [--record FILE] [--replay FILE] [--shots-dir DIR [--shot-every N]] [--selftest]
+//           [--<setting> VALUE]  (kSettingFlags below; this run only)
+//
+// A normal run reads kessen3.ini beside the exe. Test runs (--seconds, --input, --replay, --selftest) ignore it.
 //
 // --selftest calls recompiled game library functions on the host and compares bound handlers with the game's own
 // copies (app/selftest.cpp, app/hle_audit.cpp); it exits before the game starts.
@@ -40,6 +43,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #endif
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -71,7 +75,15 @@ namespace
         std::string shotsDir;
         int shotEvery = 10;
         bool replay = false;
+        bool spu2Set = false;
+        std::vector<std::string> overrides; // "name = value" lines, on top of kessen3.ini
     };
+
+    // Command-line forms of the ini settings that work in Kessen III.
+    const char *const kSettingFlags[] = {
+        "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
+        "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
+        "--present-new-only", "--rumble", "--ee-loop-cycles"};
 
     struct WideArgs
     {
@@ -112,7 +124,22 @@ namespace
         {
             const std::string a = argv[i];
             auto next = [&]() -> const char * { return (i + 1 < argc) ? argv[++i] : nullptr; };
-            if (a == "--no-idle-skip")
+            if (std::find(std::begin(kSettingFlags), std::end(kSettingFlags), a) != std::end(kSettingFlags))
+            {
+                const char *v = next();
+                std::string name = a.substr(2);
+                std::replace(name.begin(), name.end(), '-', '_');
+                const std::string line = name + " = " + (v ? v : "");
+                // Accepted if the settings file would then say exactly this (a bad value leaves the default).
+                const std::string text = kessen2::settingsText(kessen2::loadSettings(false, {line}));
+                if (!v || (text.find("\n" + line + " ") == std::string::npos && text.find("\n" + line + "\n") == std::string::npos))
+                {
+                    std::cerr << "[kessen3] " << a << ": missing or bad value (see the comments in kessen3.ini)\n";
+                    return false;
+                }
+                opt.overrides.push_back(line);
+            }
+            else if (a == "--no-idle-skip")
                 opt.idleSkip = false;
             else if (a == "--no-host-catchup")
                 opt.hostCatchUp = false;
@@ -176,6 +203,7 @@ namespace
                 }
                 else if (a == "--spu2")
                 {
+                    opt.spu2Set = true;
                     if (!kessen2::parseSpu2Engine(v, opt.spu2))
                     {
                         std::cerr << "[kessen3] --spu2 takes toolkit or pcsx2" << std::endl;
@@ -201,7 +229,10 @@ namespace
                 std::cerr << "[kessen3] unknown argument " << a
                           << "\nusage: kessen3 --iso <disc.iso> [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup] [--probe LIST] "
                              "[--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu] [--spu2 toolkit|pcsx2] [--input SCRIPT] [--record FILE] [--replay FILE] "
-                             "[--shots-dir <folder> [--shot-every N]] [--selftest]\n";
+                             "[--shots-dir <folder> [--shot-every N]] [--selftest]\nsettings for this run:";
+                for (const char *f : kSettingFlags)
+                    std::cerr << " " << f;
+                std::cerr << "\n";
                 return false;
             }
         }
@@ -298,6 +329,35 @@ int main(int argc, char *argv[])
         ++e;
     }
     _putenv_s("K2_GS_HD_TEXTURES", "0");
+
+    const bool testRun = opt.seconds > 0 || opt.replay || opt.selfTest || kessen2::hasInputScript();
+    kessen2::Settings s = kessen2::loadSettings(!testRun, opt.overrides);
+    // Kessen II features keyed to its game addresses or textures stay off, whatever the file says.
+    s.aspect = "4:3";
+    s.buttonIcons = s.menuFont = s.battleHud = "original";
+    kessen2::activeSettings() = s;
+    // Environment switches, set only for non-default values; a switch set by hand wins.
+    const kessen2::Settings d = kessen2::defaultSettings();
+    auto setEnv = [](bool changed, const char *name, const std::string &value)
+    {
+        if (changed && !std::getenv(name))
+            _putenv_s(name, value.c_str());
+    };
+    setEnv(s.upscale != d.upscale, "K2_GS_UPSCALE", std::to_string(s.upscale));
+    setEnv(s.renderer != d.renderer, "K2_GS_RENDERER", s.renderer);
+    setEnv(s.antiAliasing != d.antiAliasing, "K2_GS_AA", s.antiAliasing);
+    setEnv(s.textureFilter != d.textureFilter, "K2_GS_FILTER", s.textureFilter);
+    setEnv(s.anisotropy != d.anisotropy, "K2_GS_ANISO", std::to_string(s.anisotropy));
+    setEnv(s.edgeAA, "K2_GS_EDGEAA", "1");
+    setEnv(s.sharpening, "K2_GS_SHARPEN", "1");
+    setEnv(s.presentNewOnly, "PS2X_PRESENT_NEW_ONLY", "1");
+    setEnv(s.diagnostics, "PS2X_PERF_LOG", "1"); // early_env.cpp has already done this for the parts that read it at load
+    setEnv(s.eeLoopCycles != d.eeLoopCycles, "PS2X_LOOP_CYCLES", std::to_string(s.eeLoopCycles));
+    if (!opt.spu2Set && s.soundEngine == "pcsx2")
+        opt.spu2 = kessen2::Spu2Engine::Pcsx2;
+    // The window features (display mode, volume, F1/F12, ...): normal runs, and test runs that ask for a setting.
+    if (!testRun || !opt.overrides.empty())
+        kessen2::playerConfigure(4.0f / 3.0f, !testRun);
 
     std::atomic<bool> done{false};
     std::thread watchdog;

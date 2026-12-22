@@ -37,6 +37,7 @@ namespace kessen2
     namespace
     {
         bool g_active = false;
+        bool g_persist = false; // false in test runs: hotkeys never write the player's file
         float g_aspect = 4.0f / 3.0f;
 
         // The runtime presents a 640x448 frame into a box of the display aspect, centred (ps2_runtime.cpp).
@@ -52,6 +53,19 @@ namespace kessen2
             return {(sw - w) * 0.5f, (sh - h) * 0.5f, w, h};
         }
 
+        // A hotkey's change goes into the file alone: this run's other overrides and defaults stay out of it.
+        template <class T> void persist(T Settings::*key, T value)
+        {
+            if (!g_persist)
+                return;
+            // A file that is there but cannot be read would load as defaults and then be overwritten.
+            if (std::error_code ec; std::filesystem::exists(settingsPath(), ec) && !std::ifstream(settingsPath()))
+                return;
+            Settings file = loadSettings();
+            file.*key = value;
+            saveSettings(file);
+        }
+
         // ---- display mode ----
         void setWindowed()
         {
@@ -59,11 +73,8 @@ namespace kessen2
             const int mw = GetMonitorWidth(m), mh = GetMonitorHeight(m);
             const Settings &s = activeSettings();
             int w = s.resWidth, h = s.resHeight;
-            if (w <= 0 || h <= 0) // "Desktop": as large as fits, at the picture's shape
-            {
-                h = mh - 80;
-                w = int(h * g_aspect + 0.5f);
-            }
+            if (w <= 0 || h <= 0) // "Desktop": the native 640x448 window the runtime opens
+                w = 640, h = 448;
             if (w > mw || h > mh - 40) // never larger than the screen
             {
                 const float k = std::min(float(mw) / w, float(mh - 40) / h);
@@ -142,7 +153,7 @@ namespace kessen2
             std::tm tm{};
             localtime_s(&tm, &t);
             char base[64];
-            std::strftime(base, sizeof(base), "Kessen2_%Y-%m-%d_%H-%M-%S", &tm);
+            std::strftime(base, sizeof(base), "Kessen3_%Y-%m-%d_%H-%M-%S", &tm);
             std::filesystem::path file = dir / (std::string(base) + ".png");
             for (int i = 2; std::filesystem::exists(file, ec); ++i)
                 file = dir / (std::string(base) + "_" + std::to_string(i) + ".png");
@@ -350,13 +361,17 @@ namespace kessen2
         }
     }
 
-    void playerConfigure(float aspect)
+    void playerConfigure(float aspect, bool persistHotkeys)
     {
         g_active = true;
+        g_persist = persistHotkeys;
         g_aspect = aspect;
         g_shownAspect = aspect;
         g_fps = activeSettings().fpsCounter;
-        setInputMapper(mapInput);
+        // Untouched bindings keep the toolkit's own pad reading (which also takes WASD, Space, Esc).
+        const Settings &s = activeSettings(), d = defaultSettings();
+        if (s.keys != d.keys || s.pad != d.pad || s.mouse)
+            setInputMapper(mapInput);
         g_ps2xPadActDirect = actDirect;
     }
 
@@ -423,7 +438,7 @@ namespace kessen2
         {
             g_fps = !g_fps;
             activeSettings().fpsCounter = g_fps;
-            saveSettings(activeSettings());
+            persist(&Settings::fpsCounter, g_fps);
         }
         // F3 / F4: internal resolution down / up, live (saved for the next start too).
         if (IsKeyPressed(KEY_F3) || IsKeyPressed(KEY_F4))
@@ -433,7 +448,7 @@ namespace kessen2
             if (const int applied = setGsUpscale(wanted); applied > 0)
             {
                 s.upscale = applied;
-                saveSettings(s);
+                persist(&Settings::upscale, applied);
                 note("Internal resolution " + std::to_string(applied) + "x (" + std::to_string(640 * applied) + " x " +
                      std::to_string(448 * applied) + ")");
             }

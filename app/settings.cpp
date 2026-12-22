@@ -52,6 +52,12 @@ namespace kessen2
             return s.substr(b, e - b + 1);
         }
 
+        // The whole value as a number; -1 when anything else is in it.
+        int number(const std::string &v)
+        {
+            return !v.empty() && v.size() <= 5 && v.find_first_not_of("0123456789") == std::string::npos ? std::atoi(v.c_str()) : -1;
+        }
+
         bool parseBool(const std::string &v, bool &out)
         {
             if (v == "on" || v == "true" || v == "1" || v == "yes")
@@ -115,7 +121,7 @@ namespace kessen2
                 if (_stricmp(n.c_str(), v.c_str()) == 0)
                     return k;
             if (v.rfind("key", 0) == 0)
-                return std::atoi(v.c_str() + 3);
+                return number(v.substr(3));
             return -1;
         }
 
@@ -226,30 +232,20 @@ namespace kessen2
         return {};
     }
 
-    Settings loadSettings()
+    Settings loadSettings(bool readFile, const std::vector<std::string> &overrides)
     {
         Settings s = defaultSettings();
-        std::ifstream in(settingsPath());
-        if (!in)
+        std::stringstream in;
+        if (readFile)
         {
-            // First start on a Steam Deck (Steam sets SteamDeck=1): lighter picture settings, written to the new ini so
-            // the player can change them. CPU imitation 2026-12-12 (docs/testing-notes.md): on a Deck-like CPU these save
-            // about 3 ms per frame at the median and 7 ms at p95 against the desktop defaults. Battle HUD "sharp"
-            // (no AI step) stays in the preset until the new downloader (no curl.exe) is confirmed under Proton. Never applied
-            // once an ini exists.
-            if (const char *deck = std::getenv("SteamDeck"); deck && *deck && *deck != '0')
-            {
-                s.upscale = 2;
-                s.smooth60 = false;
-                s.farSoldiers = false;
-                s.battleHud = "sharp";
-                std::cout << "[kessen3] Steam Deck: first-start preset applied (internal resolution 2x, Smooth 60 off, "
-                             "far soldiers off, battle HUD sharp); change them in the launcher or kessen3.ini"
-                          << std::endl;
-            }
-            saveSettings(s);
-            return s;
+            std::error_code ec; // defaults are written only when there is no file, never over one that cannot be read
+            if (!std::filesystem::exists(settingsPath(), ec) && !ec)
+                saveSettings(s);
+            else if (std::ifstream file(settingsPath()); file && file.peek() != EOF)
+                in << file.rdbuf() << "\n";
         }
+        for (const std::string &o : overrides)
+            in << o << "\n";
         std::string line;
         bool firstLine = true;
         while (std::getline(in, line))
@@ -267,7 +263,7 @@ namespace kessen2
             // The disc path is written in quotes, so a " #" inside a folder name is not taken for a comment.
             std::string quotedIso;
             bool isoQuoted = false;
-            if (trim(line.substr(0, eq)) == "iso")
+            if (const std::string key = trim(line.substr(0, eq)); key == "iso" || key == "japanese_disc")
             {
                 const std::string t = trim(rest);
                 if (t.size() >= 2 && t[0] == '"' && t.rfind('"') > 0)
@@ -293,16 +289,17 @@ namespace kessen2
             }
             else if (k == "resolution")
             {
+                const size_t x = v.find('x');
                 int w = 0, h = 0;
                 if (v == "desktop")
                     s.resWidth = s.resHeight = 0;
-                else if (std::sscanf(v.c_str(), "%dx%d", &w, &h) == 2 && w >= 640 && h >= 360 && w <= 15360 && h <= 8640)
+                else if (x != std::string::npos && (w = number(v.substr(0, x))) >= 640 && (h = number(v.substr(x + 1))) > 0 && w >= 640 && h >= 360 && w <= 15360 && h <= 8640)
                     s.resWidth = w, s.resHeight = h;
             }
-            else if (k == "window_height" && (n = std::atoi(v.c_str())) >= 360 && n <= 4320 &&
+            else if (k == "window_height" && (n = number(v)) >= 360 && n <= 4320 &&
                      s.display == DisplayMode::Windowed && s.resWidth == 0)
                 s.resWidth = (n * 16 / 9 + 1) & ~1, s.resHeight = n; // older files: it sized windowed mode only
-            else if (k == "internal_resolution" && (n = std::atoi(v.c_str())) >= 1 && n <= 8)
+            else if (k == "internal_resolution" && (n = number(v)) >= 1 && n <= 8)
                 s.upscale = n;
             else if (k == "renderer" && (v == "d3d11" || v == "d3d12" || v == "vulkan"))
                 s.renderer = v;
@@ -331,10 +328,10 @@ namespace kessen2
             else if (k == "voice" && (v == "english" || v == "japanese"))
                 s.voice = v;
             else if (k == "japanese_disc")
-                s.japaneseDisc = v;
+                s.japaneseDisc = isoQuoted ? quotedIso : v;
             else if (k == "iso")
                 s.iso = isoQuoted ? quotedIso : v;
-            else if (k == "ui_scale" && (n = std::atoi(v.c_str())) >= 100 && n <= 200)
+            else if (k == "ui_scale" && (n = number(v)) >= 100 && n <= 200)
                 s.uiScale = n;
             else if (k == "fps_counter" && parseBool(v, b)) s.fpsCounter = b;
             else if (k == "smooth_60" && parseBool(v, b)) s.smooth60 = b;
@@ -381,15 +378,14 @@ namespace kessen2
         return s;
     }
 
-    bool saveSettings(const Settings &s)
+    std::string settingsText(const Settings &s)
     {
         std::ostringstream o;
-        o << "# Kessen III PC settings. The launcher writes this file; values can also be edited here.\n"
-          << "aspect = " << s.aspect << "               # auto, 4:3, 16:10, 16:9, 21:9, 32:9\n"
+        o << "# Kessen III PC settings. Edit while the game is closed.\n"
           << "display = " << (s.display == DisplayMode::Borderless ? "borderless" : s.display == DisplayMode::Fullscreen ? "fullscreen" : "windowed")
           << "          # borderless, fullscreen, windowed\n"
           << "resolution = " << (s.resWidth > 0 ? std::to_string(s.resWidth) + "x" + std::to_string(s.resHeight) : std::string("desktop"))
-          << "       # desktop or WIDTHxHEIGHT: Fullscreen's display mode, Windowed's window size\n"
+          << "       # WIDTHxHEIGHT or desktop (Fullscreen: the screen's mode; Windowed: 640x448)\n"
           << "internal_resolution = " << s.upscale << "     # 1 (original 640x448) to 8 (7 and 8 are for 4K screens)\n"
           << "renderer = " << s.renderer << "            # d3d11, d3d12, vulkan\n"
           << "anti_aliasing = " << s.antiAliasing << "         # off, fxaa, smaa\n"
@@ -397,33 +393,17 @@ namespace kessen2
           << "anisotropic_filtering = " << s.anisotropy << "   # 0, 2, 4, 8, 16\n"
           << "edge_aa = " << (s.edgeAA ? "on" : "off") << "              # PS2 edge anti-aliasing (AA1)\n"
           << "sharpening = " << (s.sharpening ? "on" : "off") << "          # gentle sharpening of the game picture\n"
-          << "fine_depth = " << (s.fineDepth ? "on" : "off") << "           # finer 3D depth: stops armour and clothing flicker (off = as the PS2)\n"
-          << "far_soldiers = " << (s.farSoldiers ? "on" : "off") << "         # more battle soldiers in 3D, farther away and up to 70 (off = as the PS2)\n"
           << "volume = " << s.volume << "              # 0 to 100\n"
-          << "sound_engine = " << s.soundEngine << "     # pcsx2 (the PS2's reverb and noise effects), standard (older engine)\n"
-          << "movies = " << s.movies << "              # 4:3 (black bars) or zoom (fills the width, top and bottom cut)\n"
-          << "wide_2d = " << (s.wide2d ? "on" : "off") << "          # wider than 4:3: menus and portraits keep their shape, the battle HUD sits in the corners\n"
-          << "hd_textures = " << (s.hdTextures ? "on" : "off") << "      # AI-upscaled textures (made in the launcher or with --make-hd-textures)\n"
-          << "ai_movies = " << (s.aiMovies ? "on" : "off") << "          # sharpened movies (made in the launcher or with --make-ai-movies)\n"
-          << "voice = " << s.voice << "          # english or japanese (needs your own Japanese disc; story scenes then have no English)\n"
-          << "# iso: your US disc image, remembered from the file picker; empty = look beside the program (no comment after it: a path may hold a #)\n"
-          << "iso = " << (s.iso.empty() ? std::string() : "\"" + s.iso + "\"") << "\n"
-          << "japanese_disc = " << s.japaneseDisc << "          # its disc image; empty = \"Kessen III (Japan).iso\" beside the US one\n"
+          << "sound_engine = " << s.soundEngine << "     # standard, pcsx2 (the PS2's reverb and noise effects)\n"
+          << (s.iso.empty() ? std::string() : "iso = \"" + s.iso + "\"\n")
+          << (s.japaneseDisc.empty() ? std::string() : "japanese_disc = \"" + s.japaneseDisc + "\"\n")
           << "fps_counter = " << (s.fpsCounter ? "on" : "off") << "          # F1 in game\n"
-          << "smooth_60 = " << (s.smooth60 ? "on" : "off") << "          # extra in-between pictures for smoother motion; the game itself still runs at 30\n"
           << "present_new_only = " << (s.presentNewOnly ? "on" : "off") << "   # for Lossless Scaling: each new picture is shown once (use borderless or windowed)\n"
           << "vsync = " << (s.vsync ? "on" : "off") << "            # waits for the monitor's refresh (against tearing); off: less input delay\n"
           << "diagnostics = " << (s.diagnostics ? "on" : "off") << "      # frame timing lines in logs\\kessen3.log (for finding dips)\n"
           << "rumble = " << (s.rumble ? "on" : "off") << "\n"
-          << "button_icons = " << s.buttonIcons << "      # auto (matches the controller), playstation, xbox (sharp redrawn), original\n"
-          << "menu_font = " << s.menuFont << "          # dialog and prompt text: sharp (redrawn smooth), original\n"
-          << "battle_hud = " << s.battleHud << "          # battle HUD: ai (redrawn lettering, frames upscaled on this PC), sharp (lettering only), original\n"
-          << "check_updates = " << (s.checkUpdates ? "on" : "off") << "      # at start, ask GitHub whether a newer release exists (you are asked before anything is installed)\n"
-          << "card_backup = " << (s.cardBackup ? "on" : "off") << "          # copy the memory card to backups\\ at each start\n"
-          << "ui_scale = " << s.uiScale << "              # launcher text size in percent: 100, 125, 150, 175 or 200 (the rows scroll when they do not fit)\n"
-          << "launcher = " << (s.launcher ? "on" : "off") << "              # show the launcher at start (--launcher shows it anyway)\n"
-          << "ee_loop_cycles = " << s.eeLoopCycles << "         # advanced: guest cycles per loop step, 1 to 64 (32 = old timing)\n"
-          << "\n# Keyboard (key names as the launcher shows them, or none)\n";
+          << "ee_loop_cycles = " << s.eeLoopCycles << "         # advanced: guest cycles per loop step, 1 to 64\n"
+          << "\n# Keyboard (key names such as Up, X, Space, Left Shift, or none)\n";
         for (int i = 0; i < kInCount; ++i)
             o << "key_" << kInputIds[i] << " = " << keyId(s.keys[i]) << "\n";
         o << "\n# Controller: a, b, x, y, lb, rb, lt, rt, back, start, ls, rs, dpad_up/down/left/right, none\n";
@@ -436,13 +416,20 @@ namespace kessen2
           << "# Buttons: a PS2 button name as in the keyboard list above, other_stick (held), or none\n";
         for (int i = 0; i < kMouseSourceCount; ++i)
             o << "mouse_" << kMouseIds[i] << " = " << mouseActionId(s.mouseButtons[i]) << "\n";
+        return o.str();
+    }
+
+    bool saveSettings(const Settings &s)
+    {
         // Written whole: to a temporary file, then renamed over the old one.
         const std::filesystem::path p = settingsPath();
         std::filesystem::path tmp = p;
         tmp += L".tmp"; // never through a narrow string: the install folder's name may not fit the code page
         {
             std::ofstream out(tmp, std::ios::trunc);
-            if (!(out << o.str()))
+            out << settingsText(s);
+            out.close(); // a delayed write failure (full disk) shows up here
+            if (!out)
                 return false;
         }
         // One replace step: if it fails, the old file stays as it was.

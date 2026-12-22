@@ -5,6 +5,7 @@
 #include <array>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace kessen2
 {
@@ -37,23 +38,23 @@ namespace kessen2
 
     struct Settings
     {
-        std::string aspect = "16:9";             // auto (the screen's shape), 4:3, 16:10, 16:9, 21:9, 32:9
-        DisplayMode display = DisplayMode::Borderless;
+        std::string aspect = "4:3";              // auto (the screen's shape), 4:3, 16:10, 16:9, 21:9, 32:9
+        DisplayMode display = DisplayMode::Windowed;
         int resWidth = 0, resHeight = 0;          // Fullscreen: the display mode; Windowed: the window. 0 = desktop
-        int upscale = 6;                          // internal resolution, 1..8 x native
+        int upscale = 1;                          // internal resolution, 1..8 x native
         std::string renderer = "d3d11";           // d3d11, d3d12, vulkan
-        std::string antiAliasing = "fxaa";        // off, fxaa, smaa
+        std::string antiAliasing = "off";         // off, fxaa, smaa
         std::string textureFilter = "ps2";        // ps2, forced, forced_sprites, nearest
-        int anisotropy = 16;                     // 0, 2, 4, 8, 16
-        bool edgeAA = true;                       // PS2 AA1 edge anti-aliasing
-        bool sharpening = true;                   // gentle contrast-adaptive sharpening of the game picture
-        bool fineDepth = true;                    // 16x finer 3D depth: stops armour and clothing flicker
-        bool farSoldiers = true;                  // more battle soldiers in 3D: to 9000 units (game: 6000), up to 70 at once
+        int anisotropy = 0;                      // 0, 2, 4, 8, 16
+        bool edgeAA = false;                      // PS2 AA1 edge anti-aliasing
+        bool sharpening = false;                  // gentle contrast-adaptive sharpening of the game picture
+        bool fineDepth = false;                   // 16x finer 3D depth: stops armour and clothing flicker
+        bool farSoldiers = false;                 // more battle soldiers in 3D: to 9000 units (game: 6000), up to 70 at once
         int volume = 100;                         // 0..100
-        std::string soundEngine = "pcsx2";       // pcsx2 (PCSX2's SPU2: reverb and noise), standard (the toolkit's SPU2)
+        std::string soundEngine = "standard";    // pcsx2 (PCSX2's SPU2: reverb and noise), standard (the toolkit's SPU2)
         // Guest EE cycles a recompiled loop iteration costs (the runtime's default is 32). 4 (8 before) removes the game's
         // allocator hitches (team meeting 23c, 2026-11-30); 32 = the old timing. Advanced: no launcher row.
-        int eeLoopCycles = 4;
+        int eeLoopCycles = 32;
         bool wide2d = false;                      // at wide aspects keep the 2D (menus, portraits) in shape, HUD in the corners
         std::string movies = "4:3";               // pre-rendered movies: 4:3 (black bars) or zoom (fill the width, top and bottom cut)
         bool aiMovies = false;                    // draw the AI-upscaled copies (movies\ai, made by --make-ai-movies)
@@ -62,18 +63,18 @@ namespace kessen2
         std::string iso;                          // the US disc image the player chose (picker); empty = search beside the program
         std::string japaneseDisc;                 // the Japanese disc image; empty = "Kessen III (Japan).iso" beside the US one
         int uiScale = 100;                        // the launcher screen's text size in percent: 100, 125, 150, 175, 200 (rows scroll when they do not fit)
-        bool fpsCounter = true;                   // F1 switches it in game
+        bool fpsCounter = false;                  // F1 switches it in game
         bool diagnostics = false;                 // per-frame timing lines in the log (PS2X_PERF_LOG), for dip hunting
         bool presentNewOnly = false;              // present only new pictures, for frame generators (Lossless Scaling)
-        bool vsync = true;                        // the window waits for the monitor's refresh (against tearing)
-        bool smooth60 = true;                    // in-between pictures: 60 on screen while the game still runs at 30
-        bool rumble = true;
-        std::string buttonIcons = "auto";         // button pictures: auto (by controller), playstation, xbox, original
-        std::string menuFont = "sharp";           // dialog and prompt text: sharp (redrawn), original
-        std::string battleHud = "ai";             // battle HUD: ai (lettering redrawn, frames upscaled here), sharp, original
-        bool checkUpdates = true;                 // ask GitHub for a newer release at start (off under RecompLauncher)
-        bool cardBackup = true;                   // copy the memory card to backups\ at each start (last 5 kept)
-        bool launcher = true;                     // show the launcher at start
+        bool vsync = false;                       // the window waits for the monitor's refresh (against tearing)
+        bool smooth60 = false;                   // in-between pictures: 60 on screen while the game still runs at 30
+        bool rumble = false;
+        std::string buttonIcons = "original";      // button pictures: auto (by controller), playstation, xbox, original
+        std::string menuFont = "original";          // dialog and prompt text: sharp (redrawn), original
+        std::string battleHud = "original";       // battle HUD: ai (lettering redrawn, frames upscaled here), sharp, original
+        bool checkUpdates = false;                // ask GitHub for a newer release at start (off under RecompLauncher)
+        bool cardBackup = false;                  // copy the memory card to backups\ at each start (last 5 kept)
+        bool launcher = false;                    // show the launcher at start
         std::array<int, kInCount> keys{};         // raylib KeyboardKey per input, 0 = none
         std::array<int, kPadButtonInputs> pad{};  // raylib GamepadButton per PS2 button, 0 = none
         bool mouse = false;                       // the mouse as a controller (click captures, F2 releases)
@@ -96,8 +97,10 @@ namespace kessen2
     std::string readRememberedIso();
     std::filesystem::path settingsPath();          // exeDir()/kessen3.ini
 
-    // Missing file: defaults (and the file is written). Unknown or bad lines keep their defaults.
-    Settings loadSettings();
+    // readFile: kessen3.ini (missing: written with the defaults). overrides ("name = value") apply on top, for this run
+    // only. Unknown or bad lines keep their defaults.
+    Settings loadSettings(bool readFile = true, const std::vector<std::string> &overrides = {});
+    std::string settingsText(const Settings &s);   // what saveSettings writes
     inline int battleHudMode(const Settings &s) { return s.battleHud == "original" ? 0 : s.battleHud == "sharp" ? 1 : 2; }
     bool saveSettings(const Settings &s);
 
