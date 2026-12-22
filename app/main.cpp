@@ -84,7 +84,7 @@ namespace
     const char *const kSettingFlags[] = {
         "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
         "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
-        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect"};
+        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d"};
 
     struct WideArgs
     {
@@ -310,7 +310,7 @@ int main(int argc, char *argv[])
         return std::string(t.begin(), t.end());
     };
     std::error_code ec;
-    kessen2::wide2d::setEnabled(false); // 2D narrowing is not part of stage 1
+    kessen2::wide2d::setEnabled(false); // until the settings are read
 
     if (opt.iso.empty() || !std::filesystem::is_regular_file(opt.iso, ec) || !std::filesystem::is_regular_file(opt.elf, ec))
     {
@@ -359,6 +359,8 @@ int main(int argc, char *argv[])
     // Widescreen: never narrower than the game's own 4:3 (also the default and every unknown value).
     const float aspect = std::max(4.0f / 3.0f, kessen2::effectiveAspect(s));
     const bool wide = aspect > 4.0f / 3.0f + 0.001f;
+    // Flat 2D kept in shape at a wide aspect (setting wide_2d, off by default; docs/widescreen.md).
+    kessen2::wide2d::setEnabled(wide && s.wide2d);
     // The window features (display mode, volume, F1/F12, ...): normal runs, and test runs that ask for a setting.
     if (!testRun || !opt.overrides.empty())
         kessen2::playerConfigure(wide ? aspect : 4.0f / 3.0f, !testRun);

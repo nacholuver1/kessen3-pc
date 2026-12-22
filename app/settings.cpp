@@ -385,6 +385,7 @@ namespace kessen2
           << "display = " << (s.display == DisplayMode::Borderless ? "borderless" : s.display == DisplayMode::Fullscreen ? "fullscreen" : "windowed")
           << "          # borderless, fullscreen, windowed\n"
           << "aspect = " << s.aspect << "               # 4:3 (original), 16:9, 16:10, 21:9, 32:9, auto (wider 3D view; 2D is stretched)\n"
+          << "wide_2d = " << (s.wide2d ? "true" : "false") << "          # true, false: at a wide aspect, keep menus and 2D art in shape (experimental)\n"
           << "resolution = " << (s.resWidth > 0 ? std::to_string(s.resWidth) + "x" + std::to_string(s.resHeight) : std::string("desktop"))
           << "       # WIDTHxHEIGHT or desktop (Fullscreen: the screen's mode; Windowed: 640x448)\n"
           << "internal_resolution = " << s.upscale << "     # 1 (original 640x448) to 8 (7 and 8 are for 4K screens)\n"
