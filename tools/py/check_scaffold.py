@@ -45,14 +45,19 @@ def main():
     if body:
         problems.append('k3_override_tables.inc: table not empty (%d lines)' % len(body))
     ov = open(os.path.join(APP, 'k3_overrides.cpp'), encoding='utf-8').read()
-    if not re.search(r'kOverrideCount\s*=\s*0\s*;', ov) or 'static_assert(kOverrideCount == 0' not in ov:
-        problems.append('k3_overrides.cpp: kOverrideCount is not 0 (or its static_assert is gone)')
+    # Overrides must be deliberate: kOverrideCount (with its static_assert) must equal the number of replaceFunction( calls.
+    m = re.search(r'kOverrideCount\s*=\s*(\d+)\s*;', ov)
+    calls = len(re.findall(r'\.replaceFunction\(', ov))
+    if not m or ('static_assert(kOverrideCount == %s' % m.group(1)) not in ov:
+        problems.append('k3_overrides.cpp: kOverrideCount or its static_assert is missing')
+    elif int(m.group(1)) != calls:
+        problems.append('k3_overrides.cpp: kOverrideCount %s != %d replaceFunction calls' % (m.group(1), calls))
     if problems:
         print('\n'.join(problems[:80]))
         if len(problems) > 80:
             print('... and %d more' % (len(problems) - 80))
         return 1
-    print('ok: no other-game names, no guest-range literals, override tables empty')
+    print('ok: no other-game names, no guest-range literals, override tables empty, override count matches')
     return 0
 
 

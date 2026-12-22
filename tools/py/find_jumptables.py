@@ -1,6 +1,6 @@
 """Static jump-table finder for Metrowerks/MIPS PS2 executables.
 
-Usage: python -I tools/py/find_jumptables.py <elf> <ghidra_csv> <out_dir> [--name PREFIX] [--text-hi 0xADDR]
+Usage: python -I tools/py/find_jumptables.py <elf> <ghidra_csv> <out_dir> [--name PREFIX] [--text-hi 0xADDR] [--skip-range 0xLO-0xHI]
 
 Finds every `jr rs` (rs != ra) and `jalr rd,rs` (rs != ra) in the code range and recovers the table of the
 switch idiom
@@ -198,8 +198,11 @@ def recover(img, j, text_lo, text_hi):
 def main():
     args = sys.argv[1:]
     name, text_hi = 'k3', None
+    skips = []
     if '--name' in args:
         k = args.index('--name'); name = args[k + 1]; del args[k:k + 2]
+    while '--skip-range' in args:   # data between code islands (Kessen III: 0x456000-0x5A5F00)
+        k = args.index('--skip-range'); lo, hi = args[k + 1].split('-'); skips.append((int(lo, 0), int(hi, 0))); del args[k:k + 2]
     if '--text-hi' in args:
         k = args.index('--text-hi'); text_hi = int(args[k + 1], 0); del args[k:k + 2]
     elf, csvp, out = args
@@ -226,6 +229,8 @@ def main():
 
     sites, kinds = [], {}
     for a in range(text_lo, text_hi, 4):
+        if any(lo <= a < hi for lo, hi in skips):
+            continue
         w = img.word(a)
         if (w & 0xFC1FFFFF) == 8 and ((w >> 21) & 31) != 31:
             sites.append(a); kinds[a] = 'jr'

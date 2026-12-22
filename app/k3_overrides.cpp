@@ -21,13 +21,29 @@ namespace
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
-    // Stage 1: no hooks. A static_assert keeps this honest: adding an entry means editing this line on purpose.
-    constexpr size_t kOverrideCount = 0;
-    static_assert(kOverrideCount == 0, "stage 1 has no game overrides; see docs/port-stage1.md");
+    // Overrides are added only with the run evidence that found the need (docs/plan.md). One so far.
+    constexpr size_t kOverrideCount = 1;
+    static_assert(kOverrideCount == 1, "update this count and docs/plan.md when adding an override");
 
-    void applyKessen3(PS2Runtime &)
+    // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
+    // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
+    // parked in the bind-retry loop, "Libcdvd bind err S cmd"). Its only caller (the disc-type check after sceCdMmode)
+    // keeps the two results on its own stack and retries until the return value is non-zero (static reading, not yet observed). Answer truthfully: dual-layer, layer 1 starts after layer 0.
+    void cdReadDvdDualInfo(uint8_t *rdram, R5900Context *ctx, PS2Runtime *)
     {
-        std::cout << "[kessen3] boot ELF recognised (SLUS_211.19): no game overrides installed" << std::endl;
+        const uint32_t onDual = getRegU32(ctx, 4), layer1Start = getRegU32(ctx, 5);
+        if (uint8_t *p = getMemPtr(rdram, onDual))
+            *reinterpret_cast<uint32_t *>(p) = 1u;
+        if (uint8_t *p = getMemPtr(rdram, layer1Start))
+            *reinterpret_cast<uint32_t *>(p) = 2072976u; // layer-1 start LSN = layer 0 size = the ISO9660 volume size in the disc's PVD (measured; the disc is 4,154,944 sectors, dual layer)
+        ctx->r[2] = _mm_set_epi64x(0, 1); // success
+        ctx->pc = getRegU32(ctx, 31);
+    }
+
+    void applyKessen3(PS2Runtime &runtime)
+    {
+        std::cout << "[kessen3] boot ELF recognised (SLUS_211.19); override sceCdReadDvdDualInfo 0x1227D0: " // K3-ADDR-OK: libcdvd copy
+                  << (runtime.replaceFunction(0x001227D0u, cdReadDvdDualInfo) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
     }
 }
 

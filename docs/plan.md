@@ -96,3 +96,40 @@ Kill criterion: out-of-range code targets => switch scaffold to K2. Not triggere
 - 21:08 ERET fix done in recompiler (cop0_translator.cpp inline llbit/lladdr; fork change UNCOMMITTED, held for user). Regenerated: 62,967 funcs, 0 unhandled, 0 clearLLBit, 0 ERROR. Stage 2 game DLL build restarted 21:08. Auto Mode hourly update due ~21:30.
 
 - 21:20 Fable approved first local commit (115 files) with conditions: leave analysis/k3_jumptables.json out (gitignored, regenerable); jump-table TOML decision queued before any push (above); record the commit rule change (done).
+- 21:25 second missing-member failure: TLBWI/TLBR/TLBP/TLBWR in kernel TLB code (0x454A2C-0x454CE0, no guest callers) -> guest ABI v2
+  `Runtime` has no handleTLB*. Recompiler now emits a no-op comment for the four TLB ops (flat host memory), fork change in
+  cop0_translator.cpp together with the ERET change (both uncommitted in external/PS2Recomp). Checked: every `runtime->X` used in
+  generated code (11 members) exists in ps2_guest_abi.h. Stage 2 build restarted 21:26. Risk: if that code ever runs, TLB state is not
+  modelled (host maps memory flat); watch for it at runtime.
+- ~21:24 stage 2 DONE: out/clang-game/k3_game.dll (8.1 MB, 986 batches, 428 s) + k3_audit.dll built, 0 errors; copied by hand into
+  out/kessen3/Release/game/code (CMake only stages them if they exist at configure time: reconfigure to automate). Next: --selftest
+  (prepared command), then first boot. Both need Fable approval in Auto Mode; user is at the PC.
+- ~21:25 Fable (approver, Auto Mode active per user's own instruction): APPROVE 2 runs with changes: record hashes; run 2 only if run 1 does not
+  crash and runs >0 of 43 cases; throwaway settings AND memory card; delete old shots; tell user hands-off before run 2 and when
+  controller is theirs again; close game and confirm gone; hard kill at 60 s; cap 2 launches, no retries. ISO sha256 498bcca971647176cfd8a0de53f7abd4030a018d6d473e6e26a26dd4e5ef9920; ELF sha256 7170e639...5de62cd.
+- ~21:26 RUN 1 (--selftest) done, no crash, exit 0, log work/selftest1.log: guest-frame selftest 0 failures; HLE audit 45 functions /
+  460 cases / 6 mismatching: sceVu0ClipScreen & ClipScreen3 (host v0=0x80, game 0x0: the same fault class as Kessen II's ClipScreen,
+  the recompiler's missing VU0 status/clip flags, not the HLE), sceVu0RotMatrix variant 2 (floats differ in low bits: host trig vs
+  game), __kernel_sinf one close-float. 48 "No exact recompiled function for guest PC ..." lines come from the audit harness
+  (nested calls inside game copies at 0x104BF8.. etc, resume points after jal not in the audit DLL's table): audit artefact to check,
+  not a game result. Leads, not verdicts. Pass criterion met (completed, >0 cases). Run 2 (first boot) next.
+- ~21:28-21:30 RUN 2 (first boot, 30 s, work/run1/boot1.log, shots black): runtime + game DLL start, VBlanks 60/s, no crash, but the
+  game thread stops at once: `guest-branch:missing-target JALR 0x100b24 -> 0x5a5f00` (a constructor-list loop). CAUSE (my error):
+  there is REAL CODE at 0x5A5F00-0x5B1A78 (~37 functions, 54 `jr ra`), a code island in the data area. I had dropped it from the
+  function list as "data rows >= 0x456000" after the helper's unverified "code ends ~0x456000". Code = [0x100000,0x456000) +
+  [0x5A5F00,0x5B1A78); 0x456000-0x5A5F00 is data (prologue/jr-ra scan: none). LESSON: verify a code-extent claim by a prologue scan of
+  the whole segment before filtering rows. (Also: 132 "outside" jal targets earlier were only from data words 0x4481A8..0x456000.)
+  Fix: CSV filter now keeps rows < 0x456000 and >= 0x5A5F00 (game/analysis/k3_ghidra.code.csv, +60 rows); find_jumptables got
+  --skip-range (same 258 tables, no switch tables in the island); regenerated; stage 2 DLL rebuild started 21:30.
+  Launch cap of the Fable approval (2 runs) is used up: next run needs a fresh Fable approval.
+(Timestamps in this log between 21:08 and 21:30 were first written from memory and corrected by the system clock; later entries use the clock.)
+- 21:39 DLL rebuilt (987 batches, 434 s, 0 errors) and staged. Asking Fable for run 3 approval.
+- 21:39 Fable approved run 3 (one launch, kill at 70 s, no retry).
+- 21:42 RUN 3 (40 s, work/run2/boot2.log): the island fix worked: no missing-target at startup, game thread alive, 60 VBlank/s, audio ok, black
+  screen. Game thread parked at 0x121B58 for the whole run: inside libcdvd's S-command start (0x121AA8) retrying
+  sceSifBindRpc(0x80000593) ("Libcdvd bind err S cmd"). Caller chain (static): 0x1312D0 (disc-type check) -> sceCdMmode(2) (bound) ->
+  sceCdReadDvdDualInfo 0x1227D0 (game's own copy, NOT bound; host has no handler; results are kept only in the caller's locals and it
+  retries until nonzero). Fix: runtime.replaceFunction override in app/k3_overrides.cpp (on_dual=1, layer1=0, return 1); first K3 override.
+  check_scaffold now requires kOverrideCount == number of replaceFunction calls. Exe rebuilt 21:42. Other unbound S-cmd users
+  (_sceCdSetTimeout 0x1226F8, _sceCdSC 0x121C00) have no callers in code: nothing to do yet.
+- Fable (run 4 approval): disc is dual layer (8.5 GB, 4,154,944 sectors; PVD volume size 2,072,976 = layer 0), so override answers on_dual=1, layer1=2,072,976 (truthful). 'Caller ignores the values' is a static reading, not yet observed.
