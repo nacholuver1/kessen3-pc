@@ -640,3 +640,29 @@ Ask Fable per commit. All runs: one game, card aside + restore verified, check e
   per-thread VU0 registers (suggestion only, not touched).
 - ITEM 3 (approved): <= 4 runs <= 25 min, 2 then 2; scratch card, perf log; one run without skipping movies; item 4 folded in
   with its observable written first; pass adds '0 force-stop lines'; findings only; no new long run after 12:30.
+- ITEM 3 criteria, written before launch (06:20). Both: perf log, card aside and restored, no crash/hang/missing-target,
+  0 force-stop lines, >= 58 vps outside loads. Run 68a (march, good card, 1400 s, run57 route with the cursor stopped on the
+  camp: after lup 8, lleft 0.55 s + ldown 0.3 s): observable (item 4) = order confirmed with the path ending at the red camp
+  mark, and a camp fight or enemy-general scene by t=900 s; milling = units circling in place for > 120 s. Run 68b (new game,
+  empty card, nothing pressed until the title, then cross every 40 s): target = intro movies play to their end and the first
+  battle is reached; shot + log. The result screen was already reached once (2026-12-22, line 'Battle flow'), not repeated.
+- RUNS 68a/b (06:20-06:59): both clean (0 force-stops, 0 missing-target/longwait, 279/279 windows >= 58 vps, 0 underruns, card
+  restored). 68a PASS: march order reached the enemy camp (general Yoshinari, fight by ~630 s, cutscene ~678 s), battle won,
+  'Experience earned' screen; it then waited on 'Next' because the script had no more presses. Item 4: no milling with the
+  target on the camp, so run 20c's milling fits a cursor left at the map edge (not compared with a console). 68b: TARGET NOT
+  REACHED (presses fell during movies; New Game never chosen); it did show the attract movies playing to their end and back
+  to the title about 4 times without a hang.
+- RUNS 68c/d (07:00-07:49): both clean (0 force-stops, 0 missing-target/longwait, every window >= 58 vps, 0 underruns, card
+  restored). 68c: experience screen -> 'Save game?' (default No) -> story scenes -> a battle at 30:00 that looks like the SAME
+  first battle (same map and opening scenes). CORRECTION to 68a: the result was not shown; 'battle won' was wrong to claim,
+  it was more likely a loss (or a scripted one) followed by a retry. So the NEXT battle was not reached. 68d (New Game, movies
+  left to play; stream starts in play5's order): movies ran to the tutorial prompt, which waited, then the battle ran ~20 min.
+  Item 4: march to the camp did not mill (not reproduced; cursor left at the map edge is the guess for run 20c).
+
+### Stopped 07:50 on the user's say-so (Auto Mode ends early)
+- Done: IOP read-ahead; shared VU0 registers (movie slowdown, banners); item 3 (4 runs, cap used). Item 2 (wide_2d) NOT started.
+- Next: item 2 as approved (captures at 16:9 with wide_2d off, then K3 rules; stays off by default).
+- User queue: eye test (army banners at the second intro movie; the extra tree on the first battle map); play with perf log
+  on to confirm the movie start no longer skips; needs your play or a save near them: the result screen after a real win, duel, the next battle and later
+  chapters; PCSX2 comparison of the march (needs your BIOS dump); Kessen I/II share the per-thread VU0 setup (II: no
+  force-stop line in its old logs, not changed).
