@@ -11,6 +11,12 @@ project(Kessen3PC VERSION 0.1.0 LANGUAGES C CXX)
 if(MSVC)
     # /Brepro: the link time is not stamped into the exe (same source, same bytes); /OPT:NOICF as in the other projects (SOP section 6).
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /Brepro /OPT:NOICF")
+    # Profiling only: a local PDB so the in-process sampler (PS2X_EE_SAMPLE) can name the exe's functions. /DEBUG would
+    # turn /OPT:REF off, so it is set back; /PDBALTPATH keeps this PC's folder names out of the exe. Never packaged.
+    option(K3_PDB "Link kessen3.exe with a PDB (profiling)" OFF)
+    if(K3_PDB)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /DEBUG /OPT:REF /PDBALTPATH:%_PDB%")
+    endif()
 endif()
 
 set(CMAKE_CXX_STANDARD 20)

@@ -608,3 +608,8 @@ Ask Fable per commit. All runs: one game, card aside + restore verified, check e
   /PDBALTPATH:%_PDB%), sample ~1740-2100; valid = on course + dip 47-51 vps; look at longest same-stack runs; if the game
   thread waits, sample the other thread. Success = one function/subsystem >= half the samples in the late stretches, else
   stop and go to item 3. No fix without asking.
+- RUN 64a (05:50, PDB exe, sampler VBlank 1742-2087, on course, dip 45.1 vps): GameThread is in JIT code (VU0 microVU) from ~1890
+  on, guest pc 0x296850 (vcallms 0x168 in FUN_00296840, a matrix helper). boot.err: 188 x 'kzvu: force-stopping VU0, it ran
+  for too long' - the same 188 in play4, play5, 63b; they sit at vsync ~1812-2040+. Inferred: each call runs a program that
+  never reaches its E bit until the 1<<24 cycle budget (~19 ms each). The toolkit interpreter caps at 4096 cycles, so it
+  would not stall. Cause not known (VU0 micro memory not uploaded/stale, upload path, or microVU).
