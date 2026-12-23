@@ -568,3 +568,43 @@ work/saves/good-card. Public release work not started.
   One 5 s window dipped (guest_vps 49.2, 9 underruns at vsync 2047), 0 in the others; cause not looked at.
 - 2026-12-22 evening: committed and pushed to the two private repos (user). The sceCdBreak change went in as its own fork
   commit without its counter print (it was correct per PS2SDK but not the cause of the silent voices).
+
+## Auto Mode until 13:15 EST, 2026-12-23
+FABLE ANSWER (05:20): order 1 (slowdown), 3 (untested parts, with 4 folded in), 2 (wide_2d). No new run over 10 min after 12:30.
+Ask Fable per commit. All runs: one game, card aside + restore verified, check exe time after builds.
+1. Slowdown: MODIFY. Cap 2 diagnostic + 2 verify runs. Run 1 perf log only (control: does the replay reproduce?); run 2 adds the
+   sampler over a wide window (VBlank ~1700-2400). On course = same scene/load sequence; dip = a 5 s window <= 55 vps with
+   underruns at movie start. No dip in run 1: stop (likely warm file cache; record, do not sample). Fix passes if 2 verify runs
+   on course, no window < 58 vps, 0 underruns across movie start. Codex for a timing fix.
+3. Untested parts (duel, result screen, later chapters): cap 4 runs <= 25 min, 2 first, 2 more only if scripts reached targets;
+   scratch card, perf log, one run not skipping movies; hang: read stacks first. Pass: target reached (shot + log), no crash/
+   hang/missing-target, >= 58 vps outside loads. Findings to symptoms table; ask Fable before any fix.
+4. March: fold into a run of 3 (cap 1 if not possible). Observable: ordered units reach the enemy camp within N s (set before).
+   No code change; PCSX2 comparison queued for the user (needs their BIOS dump).
+2. wide_2d: cap 2 capture runs <= 470 s (16:9, wide_2d OFF, battle HUD + map; valid = trace of 12 vsyncs + shot of the screen)
+   + 3 verify runs after Codex. Pass, elements listed by name first: shapes within 2% of 4:3; no render-target-sampling draw
+   narrowed; world markers stay on targets; 3D unchanged; off = identical output (offline); >= 58 vps. Stays off by default.
+- RUN 62a (05:25, control): INVALID, 60 s was too short: disc reads up to 588 ms at start (F: cold/busy), movie 2 not reached.
+  Run 2 (62b) = same replay, --seconds 160, sampler from VBlank 1700 for 16 s (both purposes in one run; within the cap of 2).
+- RUN 62b (~05:12, 160 s + sampler): disk-confounded (Defender busy on F:), many stalls; sampler showed fread on GameThread.
+  Code reading: IOP disc reads (ps2_iop_host readHostFile) bypassed the read-ahead and were not counted in perf:cd.
+  Built: they use ps2xDiscRead, counted as iop_reads/iop_read_ms/iop_max_read_ms; PS2X_CD_IOP_READAHEAD=0 = old. Codex:
+  4 rounds to 'no issues' (rejected: worker revalidation after file.open - one file, once per run).
+  FABLE (verify, predeclared): 2 runs (A old, B fix) + 1 replacement only if invalid; replay play5, 110 s, STALL_MS=400.
+  F: idle before each. Invalid: EE or IOP max read > 600 ms. A valid: iop_max >= 400 with a sub-58 window or underruns in the
+  same windows. B pass: after startup 0 underruns, no window < 58, iop_max < 50 ms. Both on course (4 stream starts). No IOP
+  stall in A = inconclusive. Also read in A: are there IOP reads in the movie-2 window vs before? (few = cannot explain the
+  user's dip). This shows the read-ahead absorbs stalled IOP reads, NOT that it fixes the user's dip.
+- 05:39: the disk load was a 'du' size count of all of F: left by another session (since 03:47), not Defender; stopped on the user's say-so. F: 89% idle. Runs 63a/63b start.
+- RUNS 63a/b (05:40, disk quiet, both on course, 4 stream starts): VERIFY = FAIL as predeclared (B had windows < 58 and underruns).
+  A (IOP direct): IOP read stalls of 400 ms in 14 windows, 50-55 vps. B (fix): IOP stall in 1 window (427 ms, vsync 3749: first
+  read of a new region); other B dips = EE-side stalls (1179, 1734). So the read-ahead removes most IOP stalls, not all.
+  The user's dip REPRODUCED in B at the movie-2 start (vsync 1978: 48.8 vps, +9 underruns, reanchored 15, max late 106 ms)
+  with EE max read 1.0 ms and IOP 0.3 ms: NOT disk. IOP-read hypothesis for the user's dip is rejected.
+- FABLE (05:45): commit + push APPROVED. Run 63 = FAILED against the predeclared pass (one IOP stall left: first read of a new
+  region, a seek miss, later work if ever; the pass rule was also partly unmeasurable: EE-side injected stalls and the movie
+  dip are outside this change). Supported: IOP stall windows 14 -> 1. The movie dip is NOT disk; IOP-read hypothesis rejected.
+  Diagnostic APPROVED: <= 2 runs <= 100 s, no stall, PDB build option OFF by default (/DEBUG /OPT:REF /OPT:NOICF
+  /PDBALTPATH:%_PDB%), sample ~1740-2100; valid = on course + dip 47-51 vps; look at longest same-stack runs; if the game
+  thread waits, sample the other thread. Success = one function/subsystem >= half the samples in the late stretches, else
+  stop and go to item 3. No fix without asking.
