@@ -613,3 +613,30 @@ Ask Fable per commit. All runs: one game, card aside + restore verified, check e
   for too long' - the same 188 in play4, play5, 63b; they sit at vsync ~1812-2040+. Inferred: each call runs a program that
   never reaches its E bit until the 1<<24 cycle budget (~19 ms each). The toolkit interpreter caps at 4096 cycles, so it
   would not stall. Cause not known (VU0 micro memory not uploaded/stale, upload path, or microVU).
+- FABLE (05:52): diagnostic (a) APPROVED (<= 2 runs <= 100 s, no sampler). Case signatures, written before the run: never
+  uploaded = VU0 code memory empty; upload not reaching memory = memory empty/garbage while the game sent uploads; stale
+  program = memory matches an earlier upload, not the one for this scene; stale compiled block = memory correct, the call
+  ends after the JIT cache is thrown away; wrong address = code elsewhere, none at 0x168; real loop = valid code that keeps
+  running for one kind of input (healthy calls to the same address as the control). Fix only after asking; pass rule: on
+  course, 0 force-stops, no window < 58 vps and 0 underruns at the movie start, unfixed replay still 188. Never just
+  lower the budget.
+- RUN 65a: 188 stops; stuck and healthy calls have the SAME micro memory hash and address, inputs are ordinary angles.
+  0x168 = sin/cos helper: range reduction loop against vf24 (w = PI, x = 2PI) that the program does not load itself.
+  Hypothesis (not yet shown): vf24 is 0 or clobbered in the calling thread's VU0 registers (ps2recomp keeps VU0 registers per
+  thread; the hardware has one set). Run 65b (instead of the interpreter run): log vf24 and the context of each call.
+- FABLE (05:55): shared VU0 register file APPROVED (<= 2 verify <= 100 s + 1 battle regression <= 470 s; 0 stops incl. boot).
+  Codex: 2 findings (context destroyed/moved by exitCurrent/invokeCurrent before the save) fixed; then no issues.
+- RUNS 66a (fix) / 66b (same build, PS2X_VU0_SHARED=0): PASS. A: 0 force-stops (boot call too), every window >= 59.9 vps,
+  0 underruns. B: 188, 49.1 vps +9 at the movie start, 57.7 +3 later. In B the stuck context is guest thread 2 (depth 0), so
+  the fix rests on the kernel not saving VU0 registers per thread (UNVERIFIED). vf24 is first set by thread 1 early in boot,
+  before the first call. Shots: B lacks the army's gold banners that A draws (wrong sine), and A leaves 'Loading' sooner.
+  Battle regression run 67 running; baseline run50b (same route and card): 188 matching lines, 48.3 vps +10 at vsync 17070.
+- RUN 67 (battle route, fix, same card as run50b): PASS. On course (menus, load, chapter, battle, tutorial prompt), 0
+  force-stop/missing lines (run50b: 188), every one of 89 windows >= 58.5 vps with 0 underruns (run50b dipped to 48.3 +10
+  and 59.0 +1), no garbled geometry. Differences: a tree on the battle map that run50b did not draw; loading ends sooner.
+- FABLE (06:2x): commit + push APPROVED. Observations, NOT proof (not compared with a console): the gold banners (2nd intro
+  movie) and the extra tree (first battle map) fit the sine helper having returned zeros; 'loading shorter' is one run, no gain
+  claimed. USER QUEUE: eye test (do the banners and that tree look right?); Kessen II / Kessen I likely have the same
+  per-thread VU0 registers (suggestion only, not touched).
+- ITEM 3 (approved): <= 4 runs <= 25 min, 2 then 2; scratch card, perf log; one run without skipping movies; item 4 folded in
+  with its observable written first; pass adds '0 force-stop lines'; findings only; no new long run after 12:30.
