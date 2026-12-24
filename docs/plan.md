@@ -707,3 +707,36 @@ from the log start time and VBlank count). run71's stall was during the ~60 GB F
 during run73-75, all clean. Not proof: runs 69/70 (menus off) ran during the move without stalls. Treat timing runs made
 while files are copying as invalid.
 
+
+## Auto Mode until Sat 2026-12-26 12:00 EST (started Thu 12-24 16:18)
+User order: (1) untried parts, (2) movie/banner/tree fixes, (3) widescreen loose ends, (4) sharper textures/movies survey,
+(5) private release preparation. Publishing and installs held. Keep awake on; PC sleep set to never.
+All runs: one game at a time, card aside + restore verified, scratch card from work/saves/good-card, perf log,
+KZGS_SLOW_LOG=50, exe time checked. A run made while files are being copied to F: is invalid. No run that would pass
+noon; nothing new over 30 min after 10:00 on 12-26.
+Proposed caps and pass criteria (before Fable's answer):
+- Tool: PS2X_INPUT_LIVE=<file> (test input appended while the game runs, so the script can react to screenshots). Off unset.
+- (1) <= 8 runs, <= 40 min each. Targets: a duel fought to its result; a battle won with its result screen; the next
+  battle or chapter reached; a save made and reloaded. Pass per target: shot + log, no crash/hang/missing-target/
+  force-stop, >= 58 vps outside loads. A target not reached is reported as not reached.
+- (2) <= 2 runs, <= 10 min. New Game, second intro movie: no window < 58 vps, 0 underruns from its start; shots of the
+  banners and the first battle-map tree for the user's eye test.
+- (3) <= 4 runs, <= 15 min. Enemy unit card flush right (same margin as the player's card on the left, within 4 game
+  pixels); name tags centred over their unit within half the tag width, at >= 3 places away from the centre; offline off =
+  identical; Codex for the change.
+- (4) no launches: survey only (disc data vs what is shown; docs/ps2-unused-detail.md).
+- (5) <= 2 runs, <= 10 min: package builds from a clean folder, content check clean, first start reaches the title.
+
+FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
+- Live input: approved. File in work/ only; every applied press logged with game time; screenshots carry the VBlank count,
+  old ones deleted per run, never act on a stale picture; pause (Start) before deciding in real-time scenes; Codex first.
+- (1) <= 8 runs, <= 40 min game time (60 wall) each, in steps 2 + 2 + 4; no confirmed win after 4: stop, queue for user.
+  WIN = result screen in a shot AND the next battle shows a different map or caption. Duel = duel screen + outcome shot.
+  First read a public walkthrough (no download). After a win save on the scratch card, copy it to work/saves. Easiest
+  difficulty if offered.
+- (2) folded into (1)'s first New Game run; banners/tree stay unverified unless compared with a public longplay video.
+- (3) <= 4 runs, 15 min; name tags within 4 game pixels of the offset in a 4:3 shot of the same scene at >= 3 off-centre
+  places; >= 58 vps, no slow-recorder hit; a stall without copying = stop, record.
+- (4) no launches; no heavy F: reads during a timing run. (5) 2 runs, 10 min; build on F:; no release object, no upload.
+- All runs: log F: write rate before and during; timing of runs with heavy writes is discarded.
+- Order: tool + Codex, (1)+(2), (3), (4) in gaps, (5) last. Each commit goes to Fable with summary + content check.

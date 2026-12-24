@@ -3,6 +3,9 @@
 // times in seconds of game time (VBlank count / 59.94). A step holds its inputs for 0.25 s unless
 // /<hold> says otherwise. Inputs are pad buttons (cross, start, up, ...) and full stick
 // deflections: lup, ldown, lleft, lright (left stick) and rup, rdown, rleft, rright (right stick).
+// PS2X_INPUT_LIVE=<file>: while a scripted run goes on, lines appended to that file are read and run as more script,
+// their times counted from the moment the line is read ("0:cross 1.5:lup/2"), so a test can react to what is on
+// screen. Only whole lines (ending in a newline) are taken; lines already there when the run starts are not.
 // Diagnostics only.
 #include "input_script.h"
 
@@ -10,7 +13,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <vector>
@@ -61,7 +66,18 @@ namespace
 
 namespace kessen2
 {
+    static bool parseSteps(const std::string &script);
+
     bool parseInputScript(const std::string &script)
+    {
+        const size_t before = g_steps.size();
+        const bool ok = script.find('\0') == std::string::npos && parseSteps(script) && g_steps.size() > before;
+        if (!ok)
+            g_steps.resize(before); // all of a script or none of it
+        return ok;
+    }
+
+    static bool parseSteps(const std::string &script)
     {
         std::istringstream in(script);
         std::string token;
@@ -72,16 +88,19 @@ namespace kessen2
                 return false;
             char *end = nullptr;
             const double at = std::strtod(token.c_str(), &end);
-            if (end != token.c_str() + colon || at < 0.0)
+            if (colon == 0 || end != token.c_str() + colon || !std::isfinite(at) || at < 0.0)
                 return false;
             std::string rest = token.substr(colon + 1);
             int repeat = 1;
             const size_t star = rest.find('*');
             if (star != std::string::npos)
             {
-                repeat = std::atoi(rest.c_str() + star + 1);
+                const long n = std::strtol(rest.c_str() + star + 1, &end, 10);
+                if (*end != '\0' || n < 1 || n > 1000)
+                    return false;
+                repeat = static_cast<int>(n);
                 rest = rest.substr(0, star);
-                if (repeat < 1 || repeat > 1000)
+                if (rest.empty())
                     return false;
             }
             double hold = 0.25;
@@ -89,7 +108,7 @@ namespace kessen2
             if (slash != std::string::npos)
             {
                 hold = std::strtod(rest.c_str() + slash + 1, &end);
-                if (end == rest.c_str() + slash + 1 || hold <= 0.0 || hold > 600.0)
+                if (end == rest.c_str() + slash + 1 || *end != '\0' || !(hold > 0.0 && hold <= 600.0))
                     return false;
                 rest = rest.substr(0, slash);
             }
@@ -128,9 +147,66 @@ namespace kessen2
         return !g_steps.empty();
     }
 
+    // Appends the file's new whole lines to the script, timed from `now`.
+    static void readLiveInput(double now)
+    {
+        static const char *path = std::getenv("PS2X_INPUT_LIVE");
+        if (!path || !*path)
+            return;
+        static double next = 0.0;
+        if (now < next)
+            return;
+        next = now + 0.25;
+        // What the file holds at the first look is left over from an earlier run: skip it.
+        static std::streamoff done = -1;
+        static bool midLine = false; // the leftover ends inside a line: drop the rest of that line too
+        std::ifstream f(path, std::ios::binary);
+        if (done < 0)
+        {
+            if (!f || !f.seekg(0, std::ios::end))
+                return; // not readable yet (make the file before the run): look again
+            done = static_cast<std::streamoff>(f.tellg());
+            char last = '\n';
+            if (done > 0 && f.seekg(done - 1))
+                f.get(last);
+            midLine = last != '\n';
+            return;
+        }
+        if (!f || !f.seekg(0, std::ios::end))
+            return;
+        const std::streamoff size = f.tellg();
+        if (size < 0)
+            return; // size unknown: try again later
+        if (size < done)
+        {
+            done = 0; // the file was replaced by a shorter one
+            midLine = false;
+        }
+        if (!f.seekg(done))
+            return;
+        std::string line;
+        while (std::getline(f, line) && !f.eof()) // eof here = the line has no newline yet
+        {
+            done += static_cast<std::streamoff>(line.size()) + 1;
+            if (midLine)
+            {
+                midLine = false;
+                continue;
+            }
+            if (line.find_first_not_of(" \t\r") == std::string::npos)
+                continue;
+            const size_t before = g_steps.size();
+            const bool ok = parseInputScript(line);
+            for (size_t i = before; i < g_steps.size(); ++i)
+                g_steps[i].at += now;
+            std::cout << "[kessen3] live input t=" << now << (ok ? " took: " : " REJECTED: ") << line << std::endl;
+        }
+    }
+
     // Called from the per-frame callback with the seconds since the run started.
     void applyInputScript(PS2Runtime &runtime, double seconds)
     {
+        readLiveInput(seconds);
         uint16_t mask = 0;
         uint32_t sticks = PSPadBackend::kSticksCentred;
         for (const Step &s : g_steps)
