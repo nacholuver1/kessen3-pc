@@ -11,8 +11,12 @@ namespace kessen2::wide2d
 {
     namespace
     {
-        // The game draws 640x448. The HUD rectangles below were read from GS logs of real battles.
+        // The game draws 640x448. The HUD places below were read from Kessen III captures (docs/widescreen.md).
         constexpr float kWidth = 640.0f;
+        constexpr uint32_t kScreenFbw = 10u;  // FRAME's width field of the two display buffers (640 pixels)
+        constexpr float kIcon = 32.0f;        // a picture this small is never a screen effect (the button icons)
+        constexpr uint8_t kOnScreen = 1, kFromCopy = 2, kFromFrame = 4, kFromOffscreen = 8;
+        constexpr float kBarTall = 200.0f;    // a screen-wide draw lower than this is a title bar, not a fade
         constexpr float kTall = 440.0f;       // a draw this high is a background tile
         constexpr size_t kMaxClustered = 1024; // a 2D packet holds about 200 draws
         constexpr float kMapMargin = 16.0f;    // a unit dot or the camera cone on the map's edge sticks out
@@ -21,6 +25,13 @@ namespace kessen2::wide2d
         std::atomic<float> g_scale{1.0f};
         std::atomic<uint32_t> g_vsync{0};
         constexpr uint32_t kHudLifetime = 8; // VBlanks the battle is taken to go on after its unit banner
+        struct Box
+        {
+            float x0, x1, y0, y1;
+        };
+        constexpr float kSpace = 24.0f;     // the widest gap inside one name tag
+        constexpr size_t kMaxGroups = 256;
+
         // What the GS keeps between packets, as far as the placement needs it. Under g_mutex: packets come from
         // the game thread and the VU1 worker.
         struct State
@@ -34,14 +45,21 @@ namespace kessen2::wide2d
             // heat shimmer around fire reads such a copy in 16x16 tiles. An upload to the base ends it.
             // Marked by base, not by copied rectangle (TRXPOS/TRXREG): enough for what the game does in 63 captures.
             uint64_t copyBases[8] = {};
+            // Buffers narrower than the screen the game has ever drawn into (the battle's minimap goes through one).
+            uint64_t offscreenBases[8] = {};
+            uint32_t fbw[2] = {kScreenFbw, kScreenFbw}; // FRAME's width per context
             uint64_t blit = 0; // BITBLTBUF
             // Per path: bytes of a tag's data still to come. A tag can run on into the next packet (a PATH2 upload
             // over two VIF1 DIRECTs), and those bytes are not GIF tags.
             uint64_t pending[4] = {0, 0, 0, 0};
             bool hudSeen = false;    // the battle's unit banner has been drawn
             uint32_t hudVsync = 0;   // when
-            // The right and top limits of the minimap's draws, from the last panel drawn.
-            float mapRight = 140.0f, mapTop = 290.0f;
+            uint32_t bannerVsync = 0; // when the banner itself was last drawn
+            uint32_t closedVsync = 0; // when a frame's groups were last closed
+            // In a battle, what is drawn away from the corners, grouped: this frame's so far and the last frame's.
+            // The game sends each letter as a packet of its own, so a tag is only known whole a frame later.
+            std::vector<Box> groups, lastGroups;
+            Box map{0.0f, -1.0f, 0.0f, -1.0f}; // the minimap as last drawn: the icons on it move with it
         };
         std::mutex g_mutex;
         State g_state;
@@ -52,6 +70,7 @@ namespace kessen2::wide2d
             uint32_t uvAt, stAt; // byte position of the UV / ST register in front of it, 0 = none in this tag
             uint64_t tex;          // TEX0 in force at this vertex
             float x, y;      // screen pixels
+            uint8_t flags = 0; // kOnScreen etc, as things stood when the vertex was sent
         };
 
         struct Draw
@@ -59,7 +78,16 @@ namespace kessen2::wide2d
             uint32_t first, count; // vertices
             float x0, x1, y0, y1;
             uint32_t prim;
+            bool offscreenTex = false; // shows a buffer the game rendered into: in a battle, the minimap
+            bool iconTex = false;      // a small picture from the icon sheet (a display buffer's memory)
         };
+
+        // A shape that shows the screen: left where the game put it. The button icons' sheet lies in the second
+        // display buffer's memory, so a small shape from a display buffer is an icon; the copies (tiles) always count.
+        bool isScreenEffect(const Draw &d, uint8_t flags)
+        {
+            return (flags & kFromCopy) || ((flags & kFromFrame) && (d.x1 - d.x0 > kIcon || d.y1 - d.y0 > kIcon));
+        }
 
         struct Scratch
         {
@@ -70,6 +98,12 @@ namespace kessen2::wide2d
             std::vector<uint32_t> scissors; // byte positions of PATH2 clip rectangles narrower than the screen
         };
 
+        bool baseIn(const uint64_t (&bases)[8], uint32_t tbp)
+        {
+            const uint32_t fbp = tbp / 32u; // TBP0 counts 64-word blocks, FBP 2048-word pages
+            return tbp % 32u == 0u && fbp < 512u && ((bases[fbp >> 6] >> (fbp & 63u)) & 1u);
+        }
+
         uint64_t read64(const uint8_t *p)
         {
             uint64_t v;
@@ -79,12 +113,7 @@ namespace kessen2::wide2d
 
         void write64(uint8_t *p, uint64_t v) { std::memcpy(p, &v, 8); }
 
-        bool isScreenTexture(uint32_t tbp)
-        {
-            const uint32_t fbp = tbp / 32u; // TBP0 counts 64-word blocks, FBP 2048-word pages
-            return tbp % 32u == 0u && fbp < 512u &&
-                   ((g_state.frameBases[fbp >> 6] | g_state.copyBases[fbp >> 6]) >> (fbp & 63u)) & 1u;
-        }
+        bool isScreenTexture(uint32_t tbp) { return baseIn(g_state.frameBases, tbp) || baseIn(g_state.copyBases, tbp); }
 
         // A register that sets up state, from A+D or REGLIST.
         void noteState(uint32_t reg, uint64_t value)
@@ -95,7 +124,11 @@ namespace kessen2::wide2d
             else if (reg == 0x4Cu || reg == 0x4Du) // FRAME_1 / _2
             {
                 const uint32_t fbp = static_cast<uint32_t>(value & 0x1FFu);
-                g_state.frameBases[fbp >> 6] |= 1ull << (fbp & 63u);
+                const uint32_t fbw = static_cast<uint32_t>((value >> 16) & 0x3Fu);
+                const uint64_t bit = 1ull << (fbp & 63u);
+                g_state.fbw[reg - 0x4Cu] = fbw;
+                // Only the display buffers make a screen effect of what samples them.
+                (fbw == kScreenFbw ? g_state.frameBases : g_state.offscreenBases)[fbp >> 6] |= bit;
             }
             else if (reg == 0x50u) // BITBLTBUF
                 g_state.blit = value;
@@ -110,6 +143,10 @@ namespace kessen2::wide2d
                     g_state.copyBases[page >> 6] |= bit;
                 else
                     g_state.copyBases[page >> 6] &= ~bit;
+                if (dir == 0u) // an upload: the game has put a picture where it once drew (it reuses the memory)
+                {
+                    g_state.frameBases[page >> 6] &= ~bit;
+                }
             }
         }
 
@@ -250,7 +287,9 @@ namespace kessen2::wide2d
 
         // A blended untextured strip: the march arrows on the map screens. It is placed to the GS's 1/16 pixel,
         // not to whole pixels: rounding made its edges stair-stepped and left a gap behind the head.
-        bool isRibbon(const Draw &d) { return (d.prim & 7u) == 4u && !((d.prim >> 4) & 1u) && ((d.prim >> 6) & 1u); }
+        // This game's arrows and cursors are textured; the texture is near flat, so a vertex moved to the edge keeps
+        // its texture coordinate.
+        bool isRibbon(const Draw &d) { return (d.prim & 7u) == 4u && ((d.prim >> 6) & 1u); }
 
         // One that enters from past the screen's edge: it must move with the map under it and end at the map's edge.
         bool isMapArrow(const Draw &d) { return isRibbon(d) && (d.x0 < 0.0f || d.x1 > kWidth); }
@@ -334,20 +373,45 @@ namespace kessen2::wide2d
             return corners == 15u;
         }
 
-        // The battle's unit banner with the strength bar (top left; the tutorial label may touch it). No map or
-        // menu screen has anything of this shape: it is what says "this is a battle".
+        // The battle's unit banner with the troop count and strength bar (top left). No map or menu screen has
+        // anything of this shape: it is what says "this is a battle".
         bool isUnitBanner(float x0, float x1, float y0, float y1)
         {
-            return x0 >= 16.0f && x0 <= 36.0f && y0 >= 8.0f && y0 <= 24.0f && x1 >= 300.0f && x1 <= 430.0f &&
-                   y1 >= 70.0f && y1 <= 150.0f;
+            return x0 >= 12.0f && x0 <= 20.0f && y0 >= 6.0f && y0 <= 14.0f && x1 >= 210.0f && x1 <= 226.0f &&
+                   y1 >= 66.0f && y1 <= 80.0f;
         }
 
-        // The minimap's panel. Its bottom left corner is fixed; its width and height follow the battlefield's shape:
-        // 112x88, 116x116 and 131x131 have been seen. It stays when a battle menu hides the banner.
-        bool isMinimapPanel(float x0, float x1, float y0, float y1)
+        bool touches(const Box &a, const Box &b, float gap)
         {
-            return x0 >= 12.0f && x0 <= 18.0f && x1 >= 105.0f && x1 <= 210.0f && y0 >= 220.0f && y0 <= 360.0f &&
-                   y1 >= 428.0f && y1 <= 440.0f;
+            return a.x0 <= b.x1 + gap && b.x0 <= a.x1 + gap && a.y0 <= b.y1 && b.y0 <= a.y1;
+        }
+
+        void addBox(std::vector<Box> &groups, Box box)
+        {
+            for (size_t i = 0; i < groups.size();)
+            {
+                if (!touches(groups[i], box, kSpace))
+                {
+                    ++i;
+                    continue;
+                }
+                box = {std::min(box.x0, groups[i].x0), std::max(box.x1, groups[i].x1), std::min(box.y0, groups[i].y0),
+                       std::max(box.y1, groups[i].y1)};
+                groups.erase(groups.begin() + i);
+                i = 0;
+            }
+            if (groups.size() < kMaxGroups)
+                groups.push_back(box);
+        }
+
+        // Ends a frame's name-tag groups: once a frame (two VBlanks), whichever of banner and minimap asks first.
+        void closeGroups(uint32_t now)
+        {
+            if (now - g_state.closedVsync < 2u)
+                return;
+            g_state.closedVsync = now;
+            g_state.lastGroups.swap(g_state.groups);
+            g_state.groups.clear();
         }
 
         bool inBattle()
@@ -355,27 +419,30 @@ namespace kessen2::wide2d
             return g_state.hudSeen && g_vsync.load(std::memory_order_relaxed) - g_state.hudVsync <= kHudLifetime;
         }
 
-        // Where a group of touching draws is narrowed to: the left edge, the right edge or the centre. Only the
-        // battle HUD goes to the edges: elsewhere a label near a corner belongs to the map or menu under it.
+        // Where a draw is narrowed to. Outside battle: the centre, so map and menus keep their 4:3 layout in the
+        // middle. In a battle the corner HUD goes to the edges, judged draw by draw (they come one to a packet), and
+        // the rest keeps its group's centre: a unit's name tag is already placed over it by the widened 3D view.
         // `battle` is read once per packet: draws of one group must not split because a VBlank ticked between them.
-        float anchorFor(bool battle, float x0, float x1, float y0, float y1)
+        float anchorFor(bool battle, float x0, float x1, float y0, float y1, bool drawn = true)
         {
             if (!battle)
                 return kWidth / 2.0f;
-            // The minimap (bottom left). Its panel, ground and unit dots arrive in separate small packets: they go by the
-            // size of the panel last drawn.
-            if (x0 >= -1.0f && x1 <= g_state.mapRight && y0 >= g_state.mapTop && y1 <= 448.0f) // to the screen's edges
+            // The unit banner and the unit card under it (top left).
+            if (x1 <= 230.0f && y1 <= 120.0f)
                 return 0.0f;
-            // The unit banner and the tutorial label under it (top left).
-            if (x0 < 48.0f && x1 <= 420.0f && y1 <= 150.0f)
-                return 0.0f;
-            // The button bar (bottom right).
-            if (x1 > 576.0f && x0 >= 160.0f && y0 >= 380.0f)
+            // The battle clock (bottom right). The minimap is known by its picture (rewrite), not by its place.
+            if (x0 >= 528.0f && y0 >= 360.0f && y1 <= 404.0f)
                 return kWidth;
-            return kWidth / 2.0f;
+            const Box box{x0, x1, y0, y1};
+            if (drawn) // a clip rectangle is no part of a tag
+                addBox(g_state.groups, box);
+            for (const Box &g : g_state.lastGroups)
+                if (touches(g, box, 0.0f))
+                    return (g.x0 + g.x1) / 2.0f;
+            return (x0 + x1) / 2.0f;
         }
 
-        // Collect the REGLIST draws of one packet, noting state writes on the way.
+        // Collect the draws of one packet (REGLIST, and XYZ written as A+D data), noting state writes on the way.
         void parse(int path, const uint8_t *data, uint32_t size, Scratch &s)
         {
             uint32_t i = static_cast<uint32_t>(std::min<uint64_t>(g_state.pending[path], size));
@@ -394,7 +461,56 @@ namespace kessen2::wide2d
                 const uint64_t bytes = flg == 0u ? regs * 16u : flg == 1u ? (regs + (regs & 1u)) * 8u : nloop * 16ull;
                 if (i + bytes > size)
                     g_state.pending[path] = i + bytes - size;
-                if (flg == 0u) // packed: only state is of interest
+                uint32_t first = static_cast<uint32_t>(s.vertices.size());
+                uint32_t uvAt = 0, stAt = 0;
+                // One placement per shape: a tag may hold several sprites far apart. Strips and fans stay whole.
+                // A PRIM write starts the GS's vertex queue again, so it ends the run of shapes too.
+                const auto emit = [&] {
+                    const uint32_t count = static_cast<uint32_t>(s.vertices.size()) - first;
+                    const uint32_t type = prim & 7u;
+                    const uint32_t step = type == 1u || type == 6u ? 2u : type == 3u ? 3u : count;
+                    // A tag cut short by the end of the packet is left alone: half a strip must not move on its own.
+                    // So are draws into a buffer that is not the screen.
+                    if (path == 2 && count != 0u && g_state.pending[path] == 0u)
+                        for (uint32_t at = first; at + step <= first + count; at += step)
+                        {
+                            Draw d{at, step, 1e9f, -1e9f, 1e9f, -1e9f, prim};
+                            for (uint32_t k = at; k < at + step; ++k)
+                            {
+                                d.x0 = std::min(d.x0, s.vertices[k].x);
+                                d.x1 = std::max(d.x1, s.vertices[k].x);
+                                d.y0 = std::min(d.y0, s.vertices[k].y);
+                                d.y1 = std::max(d.y1, s.vertices[k].y);
+                            }
+                            bool left = false;
+                            for (uint32_t k = at; k < at + step; ++k)
+                            {
+                                const uint8_t f = s.vertices[k].flags;
+                                const bool textured = (prim >> 4) & 1u;
+                                left = left || !(f & kOnScreen) || (textured && isScreenEffect(d, f));
+                                // The minimap: a turned picture (a strip with ST) from where an off-screen buffer was.
+                                d.offscreenTex = d.offscreenTex || (textured && (prim & 7u) == 4u && !((prim >> 8) & 1u) &&
+                                                                    (f & kFromOffscreen));
+                                d.iconTex = d.iconTex || (textured && (f & kFromFrame));
+                            }
+                            if (left)
+                                continue;
+                            s.draws.push_back(d);
+                        }
+                    first = static_cast<uint32_t>(s.vertices.size());
+                };
+                const auto xyz = [&](uint32_t at, uint64_t v) {
+                    const uint32_t ctx = (prim >> 9) & 1u, off = g_state.offset[ctx];
+                    const uint32_t tbp = tex0[ctx] & 0x3FFFu;
+                    const uint8_t flags = static_cast<uint8_t>(
+                        (g_state.fbw[ctx] == kScreenFbw ? kOnScreen : 0) | (baseIn(g_state.copyBases, tbp) ? kFromCopy : 0) |
+                        (baseIn(g_state.frameBases, tbp) ? kFromFrame : 0) |
+                        (baseIn(g_state.offscreenBases, tbp) ? kFromOffscreen : 0));
+                    s.vertices.push_back(
+                        {at, uvAt, stAt, tex0[ctx], (static_cast<int>(v & 0xFFFFu) - static_cast<int>(off & 0xFFFFu)) / 16.0f,
+                         (static_cast<int>((v >> 16) & 0xFFFFu) - static_cast<int>(off >> 16)) / 16.0f, flags});
+                };
+                if (flg == 0u) // packed: state, and vertices written as A+D data (the march arrows)
                 {
                     for (uint32_t k = 0; k < nloop * nreg && i + 16u <= size; ++k, i += 16)
                     {
@@ -404,50 +520,40 @@ namespace kessen2::wide2d
                         {
                             const uint32_t reg = data[i + 8] & 0x7Fu;
                             if (reg == 0u)
+                            {
+                                emit();
                                 prim = a & 0x7FFu;
+                            }
+                            else if (reg == 2u) // ST
+                                stAt = i;
+                            else if (reg == 3u) // UV
+                                uvAt = i;
+                            else if (reg == 4u || reg == 5u || reg == 12u || reg == 13u)
+                                xyz(i, a);
                             else if (reg == 6u || reg == 7u)
                                 tex0[reg - 6u] = a;
                             else if ((reg == 0x40u || reg == 0x41u) && path == 2) // SCISSOR_1 / _2
                             {
-                                if ((a & 0x7FFu) > 0u || ((a >> 16) & 0x7FFu) + 1u < static_cast<uint32_t>(kWidth))
+                                if (g_state.fbw[reg - 0x40u] != kScreenFbw)
+                                    ; // an off-screen buffer's clip rectangle
+                                else if ((a & 0x7FFu) > 0u || ((a >> 16) & 0x7FFu) + 1u < static_cast<uint32_t>(kWidth))
                                     s.scissors.push_back(i);
                             }
                             else
                                 noteState(reg, a);
                         }
                         else if (r == 0u)
+                        {
+                            emit();
                             prim = a & 0x7FFu;
+                        }
                         else if (r == 6u || r == 7u)
                             tex0[r - 6u] = a;
                     }
+                    emit();
                 }
                 else if (flg == 1u)
                 {
-                    uint32_t first = static_cast<uint32_t>(s.vertices.size());
-                    uint32_t effect = 0, uvAt = 0, stAt = 0;
-                    // One placement per shape: a tag may hold several sprites far apart. Strips and fans stay whole.
-                    // A PRIM write starts the GS's vertex queue again, so it ends the run of shapes too.
-                    const auto emit = [&] {
-                        const uint32_t count = static_cast<uint32_t>(s.vertices.size()) - first;
-                        const uint32_t type = prim & 7u;
-                        const uint32_t step = type == 1u || type == 6u ? 2u : type == 3u ? 3u : count;
-                        // A tag cut short by the end of the packet is left alone: half a strip must not move on its own.
-                        if (path == 2 && count != 0u && !effect && g_state.pending[path] == 0u)
-                            for (uint32_t at = first; at + step <= first + count; at += step)
-                            {
-                                Draw d{at, step, 1e9f, -1e9f, 1e9f, -1e9f, prim};
-                                for (uint32_t k = at; k < at + step; ++k)
-                                {
-                                    d.x0 = std::min(d.x0, s.vertices[k].x);
-                                    d.x1 = std::max(d.x1, s.vertices[k].x);
-                                    d.y0 = std::min(d.y0, s.vertices[k].y);
-                                    d.y1 = std::max(d.y1, s.vertices[k].y);
-                                }
-                                s.draws.push_back(d);
-                            }
-                        first = static_cast<uint32_t>(s.vertices.size());
-                        effect = 0;
-                    };
                     for (uint32_t k = 0; k < nloop * nreg && i + 8u <= size; ++k, i += 8)
                     {
                         const uint32_t r = (hi >> (4 * (k % nreg))) & 15u;
@@ -464,14 +570,7 @@ namespace kessen2::wide2d
                         else if (r == 6u || r == 7u)
                             tex0[r - 6u] = v;
                         else if (r == 4u || r == 5u || r == 12u || r == 13u) // XYZF2, XYZ2, XYZF3, XYZ3
-                        {
-                            const uint32_t ctx = (prim >> 9) & 1u, off = g_state.offset[ctx];
-                            s.vertices.push_back(
-                                {i, uvAt, stAt, tex0[ctx], (static_cast<int>(v & 0xFFFFu) - static_cast<int>(off & 0xFFFFu)) / 16.0f,
-                                 (static_cast<int>((v >> 16) & 0xFFFFu) - static_cast<int>(off >> 16)) / 16.0f});
-                            if (((prim >> 4) & 1u) && isScreenTexture(tex0[ctx] & 0x3FFFu))
-                                effect = 1;
-                        }
+                            xyz(i, v);
                         else if (r != 14u)
                             noteState(r, v);
                     }
@@ -527,13 +626,16 @@ namespace kessen2::wide2d
             }
             const bool screenWide = d.x0 <= 1.0f && d.x1 >= kWidth - 1.0f;
             const bool fade = screenWide && d.count <= 4u && d.y0 <= 1.0f && d.y1 >= 447.0f;
-            if (isMapArrow(d) && !fade)
+            if (isMapArrow(d) && !fade && !isSmallMark(s, d)) // a mark's picture is cut, not squeezed
             {
                 arrows.push_back(d); // placed below, once this packet's HUD says whether it is a battle
                 continue;
             }
-            if (screenWide)
-                continue; // clears, fades, movie frames
+            // A sprite reaching past the screen is the scrolling map: it is cut at the edges below, so that the marks
+            // on it stay in place.
+            if (screenWide && d.y1 - d.y0 >= kBarTall &&
+                ((d.prim & 7u) != 6u || (d.x0 >= -1.0f && d.x1 <= kWidth + 1.0f)))
+                continue; // clears, fades, movie frames, backgrounds
             const bool tall = d.y1 - d.y0 >= kTall;
             if (!tall && (d.x0 < 0.0f || d.x1 > kWidth) && (isFlatArt(data, s, d) || isSmallMark(s, d)))
             {
@@ -597,27 +699,58 @@ namespace kessen2::wide2d
             g.y0 = std::min(g.y0, s.draws[i].y0);
             g.y1 = std::max(g.y1, s.draws[i].y1);
         }
-        // First, so the banner's own packet is already placed as a battle's.
+        // First, so the banner's own packet is already placed as a battle's. It is drawn once a frame, so it also
+        // closes the frame's groups.
         for (int i = 0; i < n; ++i)
         {
             const Draw &g = boxes[root(s.parent, i)];
-            const bool panel = isMinimapPanel(g.x0, g.x1, g.y0, g.y1);
-            if (panel)
-            {
-                g_state.mapRight = std::max(140.0f, g.x1 + kMapMargin);
-                g_state.mapTop = std::min(290.0f, g.y0 - kMapMargin);
-            }
-            if (panel || isUnitBanner(g.x0, g.x1, g.y0, g.y1))
+            if (isUnitBanner(g.x0, g.x1, g.y0, g.y1))
             {
                 g_state.hudSeen = true;
                 g_state.hudVsync = g_vsync.load(std::memory_order_relaxed);
+                g_state.bannerVsync = g_state.hudVsync;
+                closeGroups(g_state.hudVsync);
+                break; // every draw of the banner's group shares its box: once a frame
             }
         }
+        // A battle menu can hide the banner (seen in Kessen II): the minimap, top right, says "battle" too. It then also
+        // closes the frame's groups.
+        for (int i = 0; i < n; ++i)
+        {
+            const Draw &d = s.draws[i];
+            if (!d.offscreenTex || d.x0 < 440.0f || d.y1 > 290.0f)
+                continue;
+            const uint32_t now = g_vsync.load(std::memory_order_relaxed);
+            if (!g_state.hudSeen || now - g_state.bannerVsync > 2u) // a frame passed without the banner
+                closeGroups(now);
+            g_state.hudSeen = true;
+            g_state.hudVsync = now;
+            break;
+        }
         const bool battle = inBattle();
+        if (!battle)
+        {
+            g_state.groups.clear();
+            g_state.lastGroups.clear();
+            g_state.map = {0.0f, -1.0f, 0.0f, -1.0f}; // the next battle's map is not this one's
+        }
         for (int i = 0; i < n; ++i)
         {
             const Draw &g = boxes[root(s.parent, i)];
-            narrow(s.draws[i], s.draws.size() <= kMaxClustered ? anchorFor(battle, g.x0, g.x1, g.y0, g.y1) : kWidth / 2.0f);
+            float anchor = kWidth / 2.0f;
+            const Draw &d = s.draws[i];
+            const Box &map = g_state.map;
+            if (battle && d.offscreenTex)
+            {
+                anchor = kWidth; // the minimap
+                g_state.map = {d.x0, d.x1, d.y0, d.y1};
+            }
+            else if (battle && d.iconTex && map.x1 >= map.x0 && d.x0 >= map.x0 - kMapMargin && d.x1 <= map.x1 + kMapMargin &&
+                     d.y0 >= map.y0 - kMapMargin && d.y1 <= map.y1 + kMapMargin)
+                anchor = kWidth; // a mark on it
+            else if (s.draws.size() <= kMaxClustered)
+                anchor = anchorFor(battle, g.x0, g.x1, g.y0, g.y1);
+            narrow(s.draws[i], anchor);
         }
         if (!battle) // in a battle they are left alone, like any other draw that starts off screen
             for (const Draw &d : arrows)
@@ -640,7 +773,9 @@ namespace kessen2::wide2d
             const uint64_t v = read64(data + at);
             const float x0 = static_cast<float>(v & 0x7FFu), x1 = static_cast<float>((v >> 16) & 0x7FFu) + 1.0f;
             const float y0 = static_cast<float>((v >> 32) & 0x7FFu), y1 = static_cast<float>((v >> 48) & 0x7FFu) + 1.0f;
-            const float anchor = anchorFor(battle, x0, x1, y0, y1);
+            if (y1 > 448.0f) // taller than the screen: an off-screen buffer's (the minimap's 512x512)
+                continue;
+            const float anchor = anchorFor(battle, x0, x1, y0, y1, false);
             const long n0 = std::clamp(static_cast<long>(std::floor(anchor + (x0 - anchor) * scale)), 0l, 0x7FFl);
             const long n1 = std::clamp(static_cast<long>(std::ceil(anchor + (x1 - anchor) * scale)) - 1, n0, 0x7FFl);
             write64(out + at, (v & ~0x07FF07FFull) | static_cast<uint64_t>(n0) | (static_cast<uint64_t>(n1) << 16));

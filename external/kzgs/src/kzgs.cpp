@@ -20,6 +20,10 @@
 #include "common/RedtapeWindows.h"
 #include "common/StringUtil.h"
 
+#include <dbghelp.h>
+#include <psapi.h>
+#pragma comment(lib, "dbghelp.lib")
+
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -146,6 +150,157 @@ namespace
 			fn(id, a);
 	}
 
+	// Diagnostic, off unless KZGS_SLOW_LOG=<ms> is set: report GS-thread commands and ring-full waits that take at
+	// least that long, and sample the GS thread's stack while a command is still running ([slow:*] on stderr).
+	static const int s_slow_ms = []() {
+		const char* v = std::getenv("KZGS_SLOW_LOG");
+		return v ? std::max(0, std::atoi(v)) : 0;
+	}();
+	static std::atomic<s64> s_cmd_start_us{0}; // 0 = the GS thread is between commands
+
+	static s64 SlowNowUs()
+	{
+		return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	}
+
+	static double SlowThreadCpuMs()
+	{
+		FILETIME c, e, k, u;
+		if (!GetThreadTimes(GetCurrentThread(), &c, &e, &k, &u))
+			return 0.0;
+		const u64 t = (static_cast<u64>(k.dwHighDateTime) << 32 | k.dwLowDateTime) +
+		              (static_cast<u64>(u.dwHighDateTime) << 32 | u.dwLowDateTime);
+		return static_cast<double>(t) / 10000.0;
+	}
+
+	static u32 SlowPageFaults() // 32-bit on purpose: deltas survive a wrap
+	{
+		PROCESS_MEMORY_COUNTERS pmc{};
+		return K32GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc)) ? pmc.PageFaultCount : 0;
+	}
+
+	// The GS thread's stack limits (set by that thread before the watchdog starts) and a buffer for a copy of it.
+	static ULONG_PTR s_stack_low = 0, s_stack_high = 0;
+	alignas(16) static u8 s_stack_copy[1024 * 1024];
+
+	// Suspends the thread only to read its registers and copy its stack (no lock or allocation meanwhile: the
+	// thread may own any of them), then unwinds the copy while the thread runs again. 0 = no usable sample, e.g.
+	// the command `start` ended before the thread was stopped.
+	static u32 SlowWalk(HANDLE thread, s64 start, u64* frames, u32 max_frames)
+	{
+		if (SuspendThread(thread) == static_cast<DWORD>(-1))
+			return 0;
+		CONTEXT ctx{};
+		ctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+		size_t len = 0;
+		ULONG_PTR sp = 0;
+		// GetThreadContext returns once the thread has really stopped, so the start time is checked after it.
+		if (GetThreadContext(thread, &ctx) && s_cmd_start_us.load() == start && ctx.Rsp >= s_stack_low && ctx.Rsp < s_stack_high)
+		{
+			sp = ctx.Rsp;
+			len = std::min<size_t>(s_stack_high - sp, sizeof(s_stack_copy));
+			std::memcpy(s_stack_copy, reinterpret_cast<const void*>(sp), len);
+		}
+		ResumeThread(thread);
+		if (!len)
+			return 0;
+
+		// Pointers into the live stack are moved to the copy, before the first step and after each one.
+		const DWORD64 lo = sp, hi = sp + len;
+		const DWORD64 delta = reinterpret_cast<DWORD64>(s_stack_copy) - lo;
+		const auto move = [&](DWORD64& v) {
+			if (v >= lo && v < hi)
+				v += delta;
+		};
+		const auto move_all = [&]() {
+			for (DWORD64* v : {&ctx.Rsp, &ctx.Rbp, &ctx.Rbx, &ctx.Rsi, &ctx.Rdi, &ctx.R12, &ctx.R13, &ctx.R14, &ctx.R15})
+				move(*v);
+		};
+		u32 n = 0;
+		__try
+		{
+			move_all();
+			while (n < max_frames && ctx.Rip != 0)
+			{
+				frames[n++] = ctx.Rip;
+				const DWORD64 copy_lo = reinterpret_cast<DWORD64>(s_stack_copy);
+				if (ctx.Rsp < copy_lo || ctx.Rsp + 8 > copy_lo + len)
+					break;
+				DWORD64 base = 0;
+				PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(ctx.Rip, &base, nullptr);
+				if (!fn)
+				{
+					if (n != 1)
+						break;
+					ctx.Rip = *reinterpret_cast<const DWORD64*>(ctx.Rsp);
+					ctx.Rsp += 8;
+					continue;
+				}
+				PVOID data = nullptr;
+				DWORD64 frame = 0;
+				RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fn, &ctx, &data, &frame, nullptr);
+				move_all();
+			}
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER)
+		{
+		}
+		return n;
+	}
+
+	static void SlowWatchdog(HANDLE gs_thread, std::atomic<bool>* stop)
+	{
+		// A handle of our own, so this symbol session is separate from any other user of DbgHelp in the process.
+		HANDLE process = nullptr;
+		if (!DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &process, 0, FALSE,
+				DUPLICATE_SAME_ACCESS))
+			return;
+		const bool symbols = SymInitialize(process, nullptr, TRUE) != FALSE;
+		s64 seen = 0, last_us = 0;
+		int samples = 0;
+		while (!stop->load())
+		{
+			Sleep(20);
+			const s64 start = s_cmd_start_us.load();
+			const s64 now = SlowNowUs();
+			if (start != seen)
+			{
+				seen = start;
+				samples = 0;
+			}
+			if (!start || now - start < s_slow_ms * 1000ll || samples >= 8 || (samples && now - last_us < 100000))
+				continue;
+			u64 frames[32];
+			const u32 n = SlowWalk(gs_thread, start, frames, 32);
+			last_us = now;
+			if (!n)
+				continue;
+			++samples;
+			// One write per line, so other threads' messages can't land inside it.
+			static char line[32 * 320 + 64];
+			int len = std::snprintf(line, sizeof(line), "[slow:stack] at_ms=%.0f sample=%d:", (now - start) / 1000.0, samples);
+			for (u32 i = 0; i < n; i++)
+			{
+				alignas(SYMBOL_INFO) char buf[sizeof(SYMBOL_INFO) + 256] = {};
+				SYMBOL_INFO* sym = reinterpret_cast<SYMBOL_INFO*>(buf);
+				sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+				sym->MaxNameLen = 255;
+				DWORD64 disp = 0;
+				IMAGEHLP_MODULE64 mod{};
+				mod.SizeOfStruct = sizeof(mod);
+				const bool has_mod = symbols && SymGetModuleInfo64(process, frames[i], &mod);
+				const bool has_sym = symbols && SymFromAddr(process, frames[i], &disp, sym);
+				if (len >= 0 && static_cast<size_t>(len) < sizeof(line))
+					len += std::snprintf(line + len, sizeof(line) - len, " %s!%.200s(%llx) <", has_mod ? mod.ModuleName : "?",
+						has_sym ? sym->Name : "?", static_cast<unsigned long long>(frames[i]));
+			}
+			std::fprintf(stderr, "%s\n", line);
+		}
+		if (symbols)
+			SymCleanup(process);
+		CloseHandle(process);
+	}
+
 	static constexpr u32 Align16(u32 v) { return (v + 15u) & ~15u; }
 
 	// Reserves header+payload space, waiting for the consumer if needed. Returns a pointer to the header slot.
@@ -160,12 +315,15 @@ namespace
 			const u64 required = (need <= to_end) ? need : (to_end + need);
 			u64 r = s_read_pos.load(std::memory_order_acquire);
 			bool ring_waited = false;
+			s64 wait_t0 = 0;
 			while ((RING_SIZE - (s_local_write - r)) < required)
 			{
 				if (!ring_waited)
 				{
 					ring_waited = true;
 					Trace(7);
+					if (s_slow_ms)
+						wait_t0 = SlowNowUs();
 				}
 				s_producer_waiting.store(1, std::memory_order_seq_cst);
 				r = s_read_pos.load(std::memory_order_seq_cst);
@@ -177,6 +335,8 @@ namespace
 			s_producer_waiting.store(0, std::memory_order_relaxed);
 			if (ring_waited)
 				Trace(8);
+			if (wait_t0 && SlowNowUs() - wait_t0 >= s_slow_ms * 1000ll)
+				std::fprintf(stderr, "[slow:ring] producer waited %.0f ms for ring space\n", (SlowNowUs() - wait_t0) / 1000.0);
 
 			if (need > to_end)
 			{
@@ -912,6 +1072,12 @@ namespace
 	static void GSThreadLoop()
 	{
 		u64 r = s_read_pos.load(std::memory_order_relaxed);
+		std::atomic<bool> watchdog_stop{false};
+		std::thread watchdog;
+		HANDLE self = nullptr;
+		if (s_slow_ms && DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self, 0, FALSE,
+							DUPLICATE_SAME_ACCESS))
+			GetCurrentThreadStackLimits(&s_stack_low, &s_stack_high), watchdog = std::thread(SlowWatchdog, self, &watchdog_stop);
 		for (;;)
 		{
 			u64 w = s_write_pos.load(std::memory_order_acquire);
@@ -933,6 +1099,18 @@ namespace
 			const CmdHeader hdr = *reinterpret_cast<const CmdHeader*>(s_ring + (r % RING_SIZE));
 			const u8* payload = s_ring + (r % RING_SIZE) + sizeof(CmdHeader);
 			bool quit = false;
+			s64 slow_t0 = 0;
+			double slow_cpu = 0.0;
+			u32 slow_faults = 0;
+			u64 slow_seq = 0;
+			if (s_slow_ms)
+			{
+				slow_seq = s_vsync_seq;
+				slow_cpu = SlowThreadCpuMs();
+				slow_faults = SlowPageFaults();
+				slow_t0 = SlowNowUs();
+				s_cmd_start_us.store(slow_t0);
+			}
 
 			switch (hdr.cmd)
 			{
@@ -1075,6 +1253,18 @@ namespace
 					break;
 			}
 
+			if (slow_t0)
+			{
+				s_cmd_start_us.store(0);
+				const double ms = (SlowNowUs() - slow_t0) / 1000.0;
+				if (ms >= s_slow_ms)
+					std::fprintf(stderr, "[slow:gs] cmd=%d a=0x%x bytes=%u wall_ms=%.0f cpu_ms=%.0f page_faults=%llu backlog_kb=%llu vsync=%llu\n",
+						static_cast<int>(hdr.cmd), hdr.a, hdr.size, ms, SlowThreadCpuMs() - slow_cpu,
+						static_cast<unsigned long long>(static_cast<u32>(SlowPageFaults() - slow_faults)),
+						static_cast<unsigned long long>((s_write_pos.load() - r - sizeof(CmdHeader) - hdr.size) / 1024),
+						static_cast<unsigned long long>(slow_seq));
+			}
+
 			r += sizeof(CmdHeader) + hdr.size;
 			s_read_pos.store(r, std::memory_order_seq_cst);
 			if (s_notify_always || s_producer_waiting.load(std::memory_order_seq_cst))
@@ -1082,6 +1272,13 @@ namespace
 			if (quit)
 				break;
 		}
+		if (watchdog.joinable())
+		{
+			watchdog_stop.store(true);
+			watchdog.join();
+		}
+		if (self)
+			CloseHandle(self);
 	}
 
 	struct OpenResult

@@ -26,3 +26,5 @@ It compiles PCSX2 source from external/pcsx2 (PCSX2 commit 646df006a4688063e56c0
 fetched, not committed, and needs PCSX2's Windows dependency bundle (tools/fetch-pcsx2-deps.sh, never committed).
 - tools/patches/pcsx2-trim-name-plate.patch: the mirrored battle name plate no longer samples the neighbouring
   HUD-sheet column (a short line beside the dragon).
+- src/kzgs.cpp (Kessen III, 2026-12-24): KZGS_SLOW_LOG=<ms> diagnostic (slow GS commands, ring-full waits, GS thread
+  stack samples during a slow command).

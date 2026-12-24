@@ -252,7 +252,11 @@ namespace kessen2
                 return;
             if (g_trace)
                 tracePacketWithMark(path, data, sizeBytes);
-            data = wide2d::rewrite(path, data, sizeBytes); // widescreen 2D; the trace keeps the game's packet
+            // Diagnostic: K3_WIDE2D_SHADOW=1 runs the rewrite but sends the game's own packet (cost without effect).
+            static const bool shadow = std::getenv("K3_WIDE2D_SHADOW") != nullptr;
+            const uint8_t *wide = wide2d::rewrite(path, data, sizeBytes); // widescreen 2D; the trace keeps the game's packet
+            if (!shadow)
+                data = wide;
             if (figpresent::on()) // experimental in-between pictures (fig_present.h)
                 figpresent::onPacket(path, data, sizeBytes);
             if (flipcount::enabled()) // K2_FLIP_COUNT=1: at the trace's record point, before the transfer

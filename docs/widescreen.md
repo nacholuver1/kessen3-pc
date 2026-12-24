@@ -39,22 +39,44 @@ and on the START map screen text and button icons shift off their panels. So Kes
 the way the rewriter classifies 2D. Next step: a short bounded GS capture (a full run is tens of GB) of one HUD
 frame and one map frame, classified like Kessen II's `work/ws/classify2d.py`, then Kessen III rules.
 
-## Why panels did not narrow (desk reading, 2026-12-22; no K3 trace, causes are hypotheses)
-Code facts: only PATH2/3 are read and only PATH2 draws are moved (`app/wide2d.cpp` 503, 435). Vertices are collected
-only from REGLIST tags (424-481); in PACKED tags (397-423) only state is read. The banner and minimap rectangles are
-Kessen II's (339-351), so no K3 frame counts as a battle and HUD groups go to the centre (363-364), as seen.
-- H1 (leading): panels, frames, pips, minimap and Yes/No are PACKED vertices on PATH2; text and timer are REGLIST.
-- H2: some go by PATH1 (VU1) or PATH3 (DMA), which are never moved.
-- H3: their texture base was also a frame buffer, so they count as screen effects (82-87, 472).
-- Less likely: tag cut at a packet end (435), or the screen-wide / off-screen filters (535, 543).
+## Kessen III rules (2026-12-24, captures run69/run70; `app/wide2d.cpp`)
+What the captures showed (the desk reading's H1 held only for the march arrow; H3 was the main cause):
+- Display buffers are FBP 0 and 140 (FBW 10). The minimap goes through an off-screen buffer at FBP 382 (FBW 8), and
+  texture memory at that address is re-uploaded every frame with the HUD atlas: the old rule took the atlas for a screen
+  effect. An upload now ends the screen mark; only FBW 10 buffers get one; draws into narrower buffers are left alone.
+- The button-icon sheet lies in FBP 140's memory: shapes up to 32 px from a display buffer are pictures, not effects.
+- The march arrow is XYZ written as A+D data: now read.
+- About one draw per packet, so groups inside a packet mean little. Battle corners are judged draw by draw: banner and
+  card left; clock right (tight region); the minimap by its picture (a turned strip), its marks by the icon sheet.
+- Unit name tags: one packet per glyph. Grouped from the previous frame (the banner, once a frame, closes a frame) and
+  narrowed about the group's own centre, on the assumption that the game places them with the widened projection
+  (NOT verified: the only tag captured is at the screen centre).
+- Outside battle everything narrows about the screen centre; full-height screen-wide draws (fades, backgrounds) stay
+  stretched, low screen-wide bars narrow.
 
-Fix plan:
-1. Capture with existing F9 (`app/player.cpp` 466-481 -> `gsBugCapture`, `app/gs_pcsx2.cpp` 884): 12 VBlanks
-   (about 6 frames) of game packets on all paths in `<exe folder>/bugcaptures/*.gstrace`, plus RAM/scratchpad.
-   One run, two presses (battle HUD; START map). Test runs need a setting flag for the key to work (`main.cpp` 365),
-   and F9 is a keyboard key: the user presses it, or a window key message is sent. Local only (game data).
-2. Classify with Kessen II `work/ws/classify2d.py` (path, packed/REGLIST, prim, texture, frame, screen box);
-   state set before the capture is unknown, so judge from the second captured frame on.
-3. H1: collect PACKED XYZ too (Y is at other bits than in REGLIST: mark the vertex form). H2: a K3 rule that tells
-   2D from 3D on that path. Then K3 banner/minimap rectangles for corner anchoring.
-4. Before a run: offline check on the trace (listed HUD draws scaled 0.75, 3D bytes unchanged), Codex, then one run.
+Known limits: a name tag overlapping the top-left banner or the clock may split; other minimap marks, duel, result and
+later screens were not captured.
+Offline check: `work/ws/replay.exe`, `work/ws/check.py`, `work/ws/odd.py` (local, game data). Codex: 10 rounds.
+
+### Test runs 2026-12-24 (verify; all 5 approved launches used)
+- run71 (menus on): banner, minimap, clock, name tag, tutorial box, load list, map screens in shape. The offline check had
+  hidden the scrolling map picture (screen-wide, left stretched); fixed after this run (sprites past the screen are cut and
+  narrowed). run72 has the fix; its map view looks right.
+- run72 (menus on, march, fight, results): HUD right in shape. FAIL on speed: 4 windows below 58 vps (min 40.1), 7
+  underruns, DMA sends stalling 330-1378 ms at the start of the march.
+- run73 (same exe and input, wide_2d false): no window below 58, no underrun, no send over 100 ms. Runs 67, 68a/c/d and 70
+  (no rewrite) had none either. So the rewrite very likely causes the stalls (one run per arm). Cause NOT known: not disk;
+  host_fps fell to 3, so the GS side was stuck (guess: moved draws that sample render targets). Next: find it.
+- Also open: the enemy's card (top right) is narrowed in place, not moved to the edge; name tags away from the screen
+  centre are not confirmed; duel and later screens unchecked. Added from Kessen II's symptom list: the minimap also marks a
+  battle (banner hidden), textured march arrows are cut at the screen edge (hand-made cases only, `work/ws/synth.cpp`).
+- Later the same day: two more menus-on march runs with the slow-step recorder (run74, run75) had no stall. The run72
+  freeze is unexplained and not reproduced; the statement above that the rewrite very likely causes it no longer holds.
+- wide_2d stays off by default.
+
+Freeze explained, very likely (user's idea, 2026-12-24): a clean-up was moving files between drives. 1.2 GB were written
+to F: (the HDD the game runs from) 13:55:33-13:55:56, and run72's stalls fall in about 13:55:40-13:56:00 (estimated
+from the log start time and VBlank count). run71's stall was during the ~60 GB F: to D: move (13:00-13:47). No writing
+during run73-75, all clean. Not proof: runs 69/70 (menus off) ran during the move without stalls. Treat timing runs made
+while files are copying as invalid.
+

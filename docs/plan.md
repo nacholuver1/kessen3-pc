@@ -666,3 +666,44 @@ Ask Fable per commit. All runs: one game, card aside + restore verified, check e
   on to confirm the movie start no longer skips; needs your play or a save near them: the result screen after a real win, duel, the next battle and later
   chapters; PCSX2 comparison of the march (needs your BIOS dump); Kessen I/II share the per-thread VU0 setup (II: no
   force-stop line in its old logs, not changed).
+
+## Widescreen 2D (wide_2d), started 2026-12-24 (user chose it; user-approved: up to 5 launches, hands off)
+- Criteria (the 2026-12-23 ones, unchanged, written before any run): <= 2 capture runs <= 470 s (16:9, wide_2d OFF; valid =
+  12-vsync trace + picture of the screen) + <= 3 verify runs after Codex. Pass, elements listed by name first: shapes
+  within 2% of 4:3; no render-target-sampling draw narrowed; world markers stay on targets; 3D unchanged; off = identical
+  output (offline); >= 58 vps. Stays off by default.
+- Capture 1 (work/run69.ps1): run68a route and good card; F9 sent to the window at about 130 s (load list), 321 s
+  (tutorial dialog), 390 s (battle HUD), 441 s (map + orders menu), 461 s (target line).
+- Captures done (run69: load list, battle HUD; run70: battle, map, orders menu, target line, stockade info). Causes and rules:
+  docs/widescreen.md. Codex: 5 rounds to 'no issues' (work/codex/review-wide2d-1..5.md). Offline replay: listed 2D 0.75 wide, no
+  height or 3D (path 1) change, off = identical.
+- Elements judged in the verify runs (listed before them): unit banner and card (top left, to the left edge); minimap and its
+  mark (to the right edge); clock (right edge); name tag (over its unit, not spread); tutorial / pause boxes (text on panel);
+  map screen: title bar, side panel, orders menu, target line and cursor on the map, unit marks, bottom bar with button icons;
+  load list and its button icons. Clarified before any verify run: "no render-target-sampling draw narrowed" means screen
+  effects; the minimap's own picture and the button icons share memory with render targets and are narrowed on purpose.
+- Verify runs 71-73 (docs/widescreen.md): look PASS, speed FAIL (stalls with wide_2d on, none in the control). wide_2d stays
+  off; changes uncommitted. Launch allowance used up.
+
+### Freeze diagnosis 2026-12-24 (Fable and Codex, separately; work/freeze/; checked here: timer placement, skipped_busy)
+- Established: the wait is in kzgsGifTransfer (timer starts after the rewrite): the GS thread stopped draining the 32 MB
+  ring. skipped_busy 71 in run72, 0 in run73. Rewrite CPU time and its lock are not the cause of the timed waits.
+- Not established: that wide_2d causes it (one ON/OFF pair, ON ran first on a fresh link; run68a/73 are the only OFF runs
+  over the march start). Candidates: (1) moved PATH2 draws/scissors send PCSX2 down a slow path; (2) first-use GPU/driver or
+  host storage stall unrelated to the change. Also noted (Codex): wide2d carries split GIF tags across packets while kzgs
+  runs self-contained packets (no split tag in the 15 captures).
+- Next if approved: log slow GS-thread commands and ring waits (in memory), dump the ring on the first one; offline
+  kzgs_replay of raw vs rewritten captures (pass: total <= 1.10x, no command > 20 ms; a pass does not clear the march
+  start); then one ON launch, a second only if the first does not decide.
+- 2026-12-24 freeze hunt: added KZGS_SLOW_LOG=<ms> (slow GS commands, ring waits, GS-thread stack samples; Codex, 5
+  rounds) and K3_WIDE2D_SHADOW=1 (rewrite runs, game packets sent). Offline replay of the 15 captures: no rewritten
+  command over 20 ms, total within 8% (no capture covers the march start). Two ON launches of the march (run74, run75,
+  600 s, work/run74.ps1): no window below 58 vps, longest DMA send 18 ms, no slow command. So wide_2d ON has stalled in 1
+  of 3 march runs (run72); cause unknown, not reproduced. Run the recorder on later test launches to catch it.
+
+Freeze explained, very likely (user's idea, 2026-12-24): a clean-up was moving files between drives. 1.2 GB were written
+to F: (the HDD the game runs from) 13:55:33-13:55:56, and run72's stalls fall in about 13:55:40-13:56:00 (estimated
+from the log start time and VBlank count). run71's stall was during the ~60 GB F: to D: move (13:00-13:47). No writing
+during run73-75, all clean. Not proof: runs 69/70 (menus off) ran during the move without stalls. Treat timing runs made
+while files are copying as invalid.
+
