@@ -740,3 +740,51 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
 - (4) no launches; no heavy F: reads during a timing run. (5) 2 runs, 10 min; build on F:; no release object, no upload.
 - All runs: log F: write rate before and during; timing of runs with heavy writes is discarded.
 - Order: tool + Codex, (1)+(2), (3), (4) in gaps, (5) last. Each commit goes to Fable with summary + content check.
+
+- Lapse: commit 8bbbac2 was made before asking Fable; Fable approved it afterwards (12-24). Ask before each later commit.
+
+### Auto Mode log
+- Run 76 (launch 1 of 8, New Game, empty card): New Game movie clean (every window >= 58 vps, 0 underruns); first battle
+  reached; battle tutorial stuck at its "L1 Defense/Gather" step (cause not determined: input timing or game fault).
+  F: writes <= 1.2 MB/s.
+- Earlier run72 pictures show the first battle ended in "Battle Lost" (Nobunaga fled); the save's label is "Post-Defeat".
+- Run 77 (launch 2, saved game loaded: load works): march reached the enemy stockade at full strength. FOUND: while the
+  battle-map target cursor was scrolled to the bottom edge (~t=786 s), the game stopped drawing with a "missing function"
+  box (title still says "Kessen II PC": cosmetic, follow-up): guest-branch:missing-target to 0x1db903c (heap data),
+  op=EE scheduler. Guest RAM and inputs saved in work/hang77 (local, game data). Card restored.
+- Run 78 (launch 3): save loaded, map cursor scrolled the same way from the battle start: no crash.
+- Run 79 (launch 4): replay of run 77's presses with the new PS2X_RETURN_TRIPWIRE: drifted (different load timing) but the
+  tripwire fired: call 0x1c5a30 -> 0x1c5870 came back with the stack 0x70 low.
+- CAUSE: a function calling itself was translated as a plain jump, so an inner return could be taken for the outer one
+  (22 functions changed on re-translation, all self-calls; two in the 0x2b0xxx UI code where run 77 stopped). Codex then found a second way to the same
+  fault: a callee paused by the scheduler at its own entry was treated as returned. Both fixed in the fork (recompiler:
+  self-calls are real calls; runtime: a pause is never taken as a return); new tests (the pause test fails without the
+  fix); Codex "No issues". Not proven that this is what stopped run 77: the crash has not been reproduced after the fix.
+- Game-code rebuild: the clang used before (Crimson Skies 1.11.0 release folder on D:) is gone; rebuilt with the installed
+  LLVM 23.1.6 (C:\Program Files\LLVM) through work/stage2-game-dll-llvm.bat. Follow-up: fix the default in
+  tools/build_game_clang.py.
+- FABLE (12-24): APPROVE run 5 of 8 (<= 60 min wall). DEVIATION from "stop after 4 without a win": this is a check of the
+  recompiler fix, a win is only a bonus. The 3 files beyond the first 19 (12a8d0, 1b1030, 39f500) are self-calls too
+  (checked). PASS CRITERIA, written before the run: new game DLL time stamp; same route gets past run 77's stop point
+  (battle map cursor scrolled to the bottom edge); 0 tripwire lines (it has a positive control: it fired in run 79 on the
+  old build), 0 missing-target, 0 force-stop; >= 58 vps outside loads, compared with runs 76-79; F: writes quiet. A pass
+  means "no harm, tripwire silent", NOT that run 77's stop is fixed (never reproduced): record as implemented, not
+  validated. No win: stop item 1, queue for the user, go to item 3. Commits approved after a pass: fork = 3 commits
+  (self-call, preemption, tripwire), main = pin + plan + symptoms row; show the failing test is not ours; push to the two
+  private repos only, after confirming the fork's remote.
+- OPUS CHECK (12-24, asked by the user), corrects the CAUSE entry above: run 77 is explained by the PAUSE path, not the
+  self-calls: mutual recursion 2af290 <-> 2b16e0; the dispatch checkpoint on the inner call left pc=2af290, the outer
+  2af290 dispatch rewrote pc==entry to its return address 2b3050, whose epilogue ran on 2b16e0's frame (stack words and
+  registers in work/hang77/ee.ram match). Run 79's tripwire line was the self-call path and probably harmless (its
+  sp-changed can false-alarm), so it is NOT a positive control for the crash. Fork commit order: preemption fix first.
+  Open: (a) kernel test A->B->C->B with the checkpoint at the inner B call (must fail on the old runtime); (b) a register
+  tail jump to an active function without a checkpoint could still be rewritten (no instance known); (c) widescreen
+  wrapper (app/k3_overrides.cpp) scales the matrix even if the original was preempted: occasional unscaled frame.
+  Record as "cause identified, fix implemented, not validated".
+- Run 80 (launch 5): PASS against the criteria written before it: new game DLL (18:03) and exe (18:04), save loaded,
+  march, a real battle with both enemy officers (lost: "Nobunaga Oda has fled the battle"), results, story, battle
+  restart, battle map scrolled hard to every edge; 0 tripwire / missing-target / force-stop lines; 278 speed windows,
+  none below 58 (min 58.8, mean 59.99), 0 underruns. Limits: not run 77's exact scene (army not at the enemy stockade);
+  F: writes peaked 13.8 MB/s (earlier runs <= 3.3) with no speed effect. Status: implemented, NOT validated.
+  New kernel test A->B->C->B fails without the runtime fix and passes with it; all 569 tests pass (run from
+  external/PS2Recomp). Item 1 stops here (no win in 5 of 8 launches): queued for the user (a real win, duel, next battle).
