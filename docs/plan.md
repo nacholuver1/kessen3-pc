@@ -835,3 +835,30 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
   (the strongest part). Over the limit without blue: 3 pictures wholly over and 6 straddling it, so overflow shows only
   when the dropped ground is in view. Grey patch is its own open row. No fix approved: the override needs its own
   proposal with criteria and Codex review.
+
+## Blue ground fix (12-25, user: yes, try it)
+- Change: widescreen only, override FUN_00296a70 (0x296a70..0x2979a0, code hash checked). When the visible list (terrain
+  object a0, slot a1: +0x109008 + slot*16396; count at +0x4008; int16 X,Z pairs from +8) holds more than 128 blocks,
+  move the farthest (count-128) from the camera (s2: x at +0, z at +8) to the end, order of the others unchanged. Lists
+  of 128 or fewer and 4:3 are untouched. The count and the set of blocks are unchanged.
+- PASS (written before the run; 16:9, same save and route as run 84): override logs "installed"; the list passes 128 in
+  the run and the fix logs that it acted; no battle picture with clear-colour ground (> 3% of the picture, pair.py)
+  where run 84 had 2 (27:45 view reached and ground whole by eye); no crash; no perf window under 58.
+  FAIL: any such blue picture near the camera. Far slivers at the horizon are reported, not hidden.
+- Offline check before the run: the reorder function on random lists (same set, 128 nearest kept, their order kept).
+- Fable approved 1 launch (+1 spare only if the route is lost before the shore), with changes written before it:
+  clean only counts if the 27:45 shore view is pictured AND at least as many battle pictures with > 128 blocks as run 84
+  (pair.py), else INCONCLUSIVE; fix logs (once a second while acting) count, nearest block, farthest kept and nearest
+  moved distance (stop if the nearest listed block is over 3000 units from "the camera" or moved < kept); far missing
+  slivers = recorded finding, with horizon pictures; speed compared with run 84's >128 windows. A pass means "not seen
+  on one route", implemented and validated there only. Switch K3_GROUND_ORDER=0 keeps the old behaviour. Default at
+  widescreen is the user's call.
+- RESULT run 86 (12-25, fix on, 16:9, exe 02:14): installed; acted (30 log lines; nearest listed block <= 1722 units, moved
+  blocks always farther than kept, > 30000 units); list over 128 in 50 samples (run 84: 49), max 158 (158); NO
+  clear-colour ground in any battle picture; shore pictured at 27:50 and 27:56 (143-158 blocks), ground whole; 27:45
+  itself fell in a cut scene, not pictured. Pictures over 128 blocks: 11 counting partial (run 84: 11), 3 wholly over
+  (run 84: 4) - one short on the strict reading. Speed: 148 windows min 59.8, none under 58 (run 84: 179, one window
+  46.2), underruns 2 (4). No far slivers seen. Verdict: implemented; blue not seen on this route; not accepted.
+  Fable: commit it OFF by default (K3_GROUND_ORDER=1 turns it on; one-constant change after Codex's last round and after
+  run 86, which had it on). Queue for the user: turn it on at 16:9 or not (before/after: work/ground-fixed.png). Grey
+  patch, VCLIP and the fine-depth lead stay open. No more launches on this without a new approval.

@@ -4,14 +4,18 @@
 #include "kessen2_overrides.h"
 
 #include "game_overrides.h"
+#include "ground_order.h"
 #include "player.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "ps2_stubs.h"
 #include "wide2d.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 
@@ -78,15 +82,95 @@ namespace
         g_widescreenInstalled = ok;
     }
 
+    // Widescreen only: the ground cell builder stops at 128 visible blocks, and the list ends with blocks near the
+    // camera, so the near ground went missing (docs/plan.md "Blue ground"). Over the limit, give up the farthest
+    // blocks instead. The set and count stay (the game clears its marks from this list next frame).
+    constexpr uint32_t kGroundCells = 0x00296A70u;     // K3-ADDR-OK: a0 = terrain, a1 = list slot; s2 = camera
+    constexpr uint32_t kGroundCellsEnd = 0x002979A0u;  // K3-ADDR-OK
+    constexpr uint32_t kGroundCellsHash = 0x5600552Cu; // FNV-1a of the boot ELF's function
+    PS2Runtime::RecompiledFunction g_groundOriginal = nullptr;
+
+    // A guest range as one host block, or null when it wraps or crosses the end of RAM or the scratchpad.
+    uint8_t *guestRange(uint8_t *rdram, uint32_t addr, uint32_t bytes)
+    {
+        uint8_t *first = getMemPtr(rdram, addr), *last = getMemPtr(rdram, addr + bytes - 1u);
+        return first && last && reinterpret_cast<uintptr_t>(last) - reinterpret_cast<uintptr_t>(first) == bytes - 1u ? first : nullptr;
+    }
+
+    // At most one line a second: how many blocks, and the distances that show the camera and the choice are sane.
+    // Game thread only.
+    void logGroundOrder(const uint8_t *entries, uint32_t count, float camX, float camZ)
+    {
+        static std::chrono::steady_clock::time_point next{};
+        const auto now = std::chrono::steady_clock::now();
+        if (now < next)
+            return;
+        next = now + std::chrono::seconds(1);
+        float nearest = 1e30f, kept = 0.0f, moved = 1e30f;
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            int16_t b[2];
+            std::memcpy(b, entries + 4u * i, sizeof(b));
+            const float d = std::hypot((b[0] + 0.5f) * 2000.0f - camX, (b[1] + 0.5f) * 2000.0f - camZ);
+            nearest = std::min(nearest, d);
+            if (i < 128u)
+                kept = std::max(kept, d);
+            else
+                moved = std::min(moved, d);
+        }
+        const auto unix = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::cout << "[kessen3] ground order: t=" << unix << " blocks=" << count << " nearest=" << nearest
+                  << " kept_max=" << kept << " moved_min=" << moved << std::endl;
+    }
+
+    void groundCells(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t terrain = getRegU32(ctx, 4), slot = getRegU32(ctx, 5), camera = getRegU32(ctx, 18);
+        const uint32_t list = terrain + 0x109008u + slot * 16396u;
+        const uint8_t *cam = guestRange(rdram, camera, 12u);
+        const uint8_t *countAt = slot < 2u ? guestRange(rdram, list + 0x4008u, 4u) : nullptr;
+        if (cam && countAt)
+        {
+            float x, z;
+            uint32_t count;
+            std::memcpy(&x, cam, sizeof(x));
+            std::memcpy(&z, cam + 8, sizeof(z));
+            std::memcpy(&count, countAt, sizeof(count));
+            // 64 x 64 blocks exist; anything else is not the list this was written for.
+            uint8_t *entries = count > 128u && count <= 4096u ? guestRange(rdram, list + 8u, count * 4u) : nullptr;
+            if (entries && std::isfinite(x) && std::isfinite(z) && kessen3::nearestFirst(entries, count, 128u, x, z))
+            {
+                logGroundOrder(entries, count, x, z);
+            }
+        }
+        g_groundOriginal(rdram, ctx, runtime);
+    }
+
+    void installGroundOrder(PS2Runtime &runtime)
+    {
+        if (!g_widescreenInstalled)
+            return; // 4:3 lists stay under the limit: nothing is touched
+        if (const char *v = std::getenv("K3_GROUND_ORDER"); !v || std::strcmp(v, "1") != 0) // off unless asked for
+        {
+            std::cout << "[kessen3] widescreen: ground order off (K3_GROUND_ORDER=1 turns it on)" << std::endl;
+            return;
+        }
+        const bool match = codeMatches(runtime, kGroundCells, kGroundCellsEnd, kGroundCellsHash);
+        g_groundOriginal = match && runtime.hasFunction(kGroundCells) ? runtime.lookupFunction(kGroundCells) : nullptr;
+        const bool ok = g_groundOriginal && runtime.replaceFunction(kGroundCells, groundCells);
+        std::cout << "[kessen3] widescreen: ground order at 0x296A70: " // K3-ADDR-OK
+                  << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
+    }
+
     struct Override
     {
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
     // Overrides are added only with the run evidence that found the need (docs/plan.md). Three so far, plus the
-    // optional widescreen one above (installed only when asked for).
-    constexpr size_t kOverrideCount = 4; // three always, plus the optional widescreen one
-    static_assert(kOverrideCount == 4, "update this count and docs/plan.md when adding an override");
+    // two widescreen ones above (installed only when asked for).
+    constexpr size_t kOverrideCount = 5; // three always, plus the two widescreen ones
+    static_assert(kOverrideCount == 5, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
@@ -139,6 +223,7 @@ namespace
                   << (runtime.replaceFunction(0x001227D0u, cdReadDvdDualInfo) ? "installed" : "FAILED") << std::endl; // K3-ADDR-OK
         installIopHeapFree(runtime);
         installWidescreen(runtime);
+        installGroundOrder(runtime);
     }
 }
 
