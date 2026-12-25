@@ -813,3 +813,25 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
 - Your eye: name tags away from the centre at 16:9 with wide_2d on; army banners and trees; the flat light-blue ground.
 - Recompiler/runtime fix for the map-screen stop: implemented, NOT validated (never reproduced).
 - Decisions: sharper textures/movies (features plus downloads); any release work (blockers above).
+
+## Blue ground (12-24, user asked: Codex and Opus to track it down)
+- Opus (offline, static + simulation, not yet seen in a blue frame): at 16:9 the game's visible-ground list can exceed
+  the 2048-cell (128-block) limit in FUN_00296a70; the end of the list (ground nearest the camera when looking to low X)
+  is dropped and the clear colour (135,177,248) shows. Simulation: 16:9 44 of 500 views lose >5% of screen, 4:3 none.
+  Also found: recompiled VU0 VCLIP is wrong (w not |w|, +/- bits swapped; vu_translator.cpp) - separate, not the cause.
+- Codex (pictures only): same reading of the colour (background through missing ground); ranked VU0 clip first.
+- TEST (criteria before the runs): same build and route, A 16:9 then B 4:3, PS2X_WATCH=0x1CB9270 (blocks listed),
+  0x1D01C64 (cells built). Confirmed = blue on screen in A with blocks > 0x80 and cells = 0x800 at those times, and B
+  stays <= 0x80 with no blue. Refuted = blue on screen with blocks <= 0x80. B not reaching the shore = only A counts.
+- Fable approved 2 launches with changes (list count confirmed unclamped in the generated code; no earlier 4:3 run shows
+  blue; main evidence = inside run A). Words sampled twice a second (work/watch.py, read-only) and paired to pictures.
+- RESULT runs 84 (16:9) / 85 (4:3): CONFIRMED. Run 84: list max 158 blocks, cells 2048, over 128 in 49 of 1334 samples;
+  clear-colour ground in 2 battle pictures (482 s: 137-156 blocks; 488 s: transition, 117-145), none in 131 pictures
+  with the list at or under 128. Run 85: max 119 blocks / 1904 cells, no blue, shore reached (same clock 27:45 and view).
+- OPEN: (1) the fix, not built: widescreen-only override sorting the block list nearest-first before FUN_00296a70
+  (Codex review; new test). (2) In run 84 a plain smooth grey patch sits beside the blue; run 85 shows mottled ground
+  there (views not identical): unexplained. (3) VU0 VCLIP mistranslation (vu_translator.cpp), separate, not fixed.
+- Size of the result (Fable): confirmed on 2 pictures in one run. 0 blue in 131 battle pictures at or under the limit
+  (the strongest part). Over the limit without blue: 3 pictures wholly over and 6 straddling it, so overflow shows only
+  when the dropped ground is in view. Grey patch is its own open row. No fix approved: the override needs its own
+  proposal with criteria and Codex review.
