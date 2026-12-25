@@ -61,3 +61,5 @@ A release zip is built from these exact sources:
   (https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.6), unmodified, fetched by `tools/fetch-llvm.py`.
 - **FFmpeg** (the DLLs): LGPL source at https://ffmpeg.org (build: System233/ffmpeg-msvc-prebuilt).
 Before publishing: the repository must be public (it is private now) and carry the tag.
+- **PCSX2** (GPL-3.0+): the rule for the VU0 CLIP instruction (`_vuCLIP`, pcsx2/VUops.cpp) is followed by the
+  recompiler's VCLIP translation in our PS2Recomp fork.

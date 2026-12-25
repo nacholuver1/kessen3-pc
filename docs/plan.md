@@ -864,3 +864,34 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
   patch, VCLIP and the fine-depth lead stay open. No more launches on this without a new approval.
 - 12-25: the user said "Turn it on": the fix is now on at widescreen by default (K3_GROUND_ORDER=0 turns it off). Not
   re-run after the switch (same code as run 86 apart from that condition).
+
+## VCLIP translation fix (12-25, user: "Translation error then sharper textures and movies", Auto Mode)
+- Change: ps2xRecomp vu_translator.cpp VCLIPw: |w| (zero/denormal = 0x007FFFFF), integer compare, +x in bit 0, as
+  PCSX2 _vuCLIP. Recompiler tests 570/0 with a new test.
+- PASS (written first): (a) --selftest before: ClipScreen and ClipScreen3 mismatch (as runs 1/16: 6 mismatching);
+  after re-translation: those two no longer mismatch, nothing new mismatches; (b) a VCLIP block taken from the
+  generated code agrees with a C copy of PCSX2's rule on 100,000 random and edge inputs, the old block does not;
+  (c) one 16:9 battle run on the run-84 route: on course, no crash/missing-target, no perf window under 58, no blue,
+  units and ground drawn (by eye against run 86). Note what changes on screen, if anything.
+- Fable approved (2 selftest launches + 1 battle run, +1 spare if the route is lost), added before any launch:
+  inputs include w negative/zero, x == +-|w|, signed zeros, denormals, infinities, NaN, and chains of clips (flag
+  history); agreement is with PCSX2, not proven on the console. Selftest before = backed-up old DLLs, after = new, DLL
+  times recorded, no NEW mismatch anywhere. After re-translation every changed generated file must hold a VCLIP. Battle
+  run prediction: no visible change at the shore (regression check only), ground override on as in run 86, compare the
+  27:50/27:56 views; grey patch change recorded, no pass/fail. Credit PCSX2. Kessen I/II share the fork: possibly
+  affected, not touched.
+- Re-translation: 21 of 63380 generated files changed, all holding the new VCLIP (terrain cull FUN_00291040 among them);
+  no audit file changed. CRITERION (a) WAS WRONG (stated before the "after" run): ClipScreen/ClipScreen3's game code
+  has no VCLIP - it reads status flags (vsub + cfc2 vi16), which the recompiler does not emit. Their mismatch is a
+  separate, older fault and stays. Restated: selftest "after" must equal "before" (6 mismatching, same three functions).
+  The evidence for the fix is (b). "Before" (old DLLs 12-25 05:33 copy in work/dll-before-vclip): 460 cases, 6.
+- Offline: edge 1452 cases old differs 984, new 0; 100000 chained random old 84656, new 0. Codex: no issues.
+  Selftest after (DLLs 12-25 05:48): 460 cases, 6 mismatching, 0 lines differ from before.
+- Battle run 87: on course, 0 blue in battle, no crash/missing-target/tripwire lines, ground override on (list over 128 in
+  66 samples, max 159). The march path differs somewhat between runs (it did before the fix too), so views match run 86
+  only in part; nothing missing by eye. SPEED CRITERION FAILED: 2 windows under 58 (45.5 and 56.4, underruns 9 total;
+  run 86: none, 2). Run 84 (before both fixes) had one of the same shape (46.2, audio 37269, +4); cause not known.
+  Not re-run. Verdict: translation fixed (offline); in-game effect none seen; speed not cleared.
+- Free checks on the dips (Fable): both at the same moment in runs 87 and 84: the "Loading..." screen between the story
+  movie and the battle scene (vsync ~13450-14050; screenshots), no disc writes (max 2.4 MB/s). A load; no repeat run.
+  As written, the criterion did not exclude loads: recorded as FAILED, not cleared, cause = loading transition.
