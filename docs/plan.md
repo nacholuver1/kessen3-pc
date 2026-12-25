@@ -862,3 +862,5 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
   Fable: commit it OFF by default (K3_GROUND_ORDER=1 turns it on; one-constant change after Codex's last round and after
   run 86, which had it on). Queue for the user: turn it on at 16:9 or not (before/after: work/ground-fixed.png). Grey
   patch, VCLIP and the fine-depth lead stay open. No more launches on this without a new approval.
+- 12-25: the user said "Turn it on": the fix is now on at widescreen by default (K3_GROUND_ORDER=0 turns it off). Not
+  re-run after the switch (same code as run 86 apart from that condition).

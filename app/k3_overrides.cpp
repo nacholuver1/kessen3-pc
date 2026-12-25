@@ -150,9 +150,9 @@ namespace
     {
         if (!g_widescreenInstalled)
             return; // 4:3 lists stay under the limit: nothing is touched
-        if (const char *v = std::getenv("K3_GROUND_ORDER"); !v || std::strcmp(v, "1") != 0) // off unless asked for
+        if (const char *v = std::getenv("K3_GROUND_ORDER"); v && std::strcmp(v, "0") == 0) // on at widescreen
         {
-            std::cout << "[kessen3] widescreen: ground order off (K3_GROUND_ORDER=1 turns it on)" << std::endl;
+            std::cout << "[kessen3] widescreen: ground order off (K3_GROUND_ORDER=0)" << std::endl;
             return;
         }
         const bool match = codeMatches(runtime, kGroundCells, kGroundCellsEnd, kGroundCellsHash);
