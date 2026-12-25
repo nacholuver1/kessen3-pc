@@ -430,6 +430,9 @@ namespace kessen2::wide2d
             // The unit banner and the unit card under it (top left).
             if (x1 <= 230.0f && y1 <= 120.0f)
                 return 0.0f;
+            // The enemy officer's card (top right, mirrors the banner; above the minimap).
+            if (x0 >= 500.0f && y1 <= 66.0f)
+                return kWidth;
             // The battle clock (bottom right). The minimap is known by its picture (rewrite), not by its place.
             if (x0 >= 528.0f && y0 >= 360.0f && y1 <= 404.0f)
                 return kWidth;

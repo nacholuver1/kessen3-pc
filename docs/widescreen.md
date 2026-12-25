@@ -80,3 +80,15 @@ from the log start time and VBlank count). run71's stall was during the ~60 GB F
 during run73-75, all clean. Not proof: runs 69/70 (menus off) ran during the move without stalls. Treat timing runs made
 while files are copying as invalid.
 
+## 2026-12-24, runs 81-83 (3 of the 4 allowed)
+- Enemy officer card now goes to the right edge (x >= 500, y <= 66 anchors at 640). run83 (wide_2d on, load, march,
+  fight to "Battle Lost"): card complete and flush right, mirroring the own card; 151 speed windows, none below 58
+  (min 59.8), 0 underruns, no slow or missing-target lines. runs 81/82 were lost to driving errors (no result).
+- Known limit (Codex finding, accepted as for the banner): a unit name tag that high on the right would be moved too.
+- Name tags at several off-centre places looked right by eye (over their units). The pre-written test (within 4 game
+  px of the offset in a 4:3 shot of the same scene) was NOT measured: the same scene cannot be reproduced yet.
+- Start skips the in-engine story scene after a load (saves about 4 minutes per battle run).
+- wide_2d stays off by default.
+
+- Checks before the commit: wide_2d OFF replay of the five captures is byte-identical; Codex round 2 "No issues" (name-tag
+  limit accepted). Result: enemy card PASS (run 83); name tags UNVERIFIED (queued for the user's eye).

@@ -788,3 +788,8 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
   F: writes peaked 13.8 MB/s (earlier runs <= 3.3) with no speed effect. Status: implemented, NOT validated.
   New kernel test A->B->C->B fails without the runtime fix and passes with it; all 569 tests pass (run from
   external/PS2Recomp). Item 1 stops here (no win in 5 of 8 launches): queued for the user (a real win, duel, next battle).
+- Item 3 (runs 81-83) done without run 4 (Fable agreed): see docs/widescreen.md. Queued for the user: eye test of name
+  tags away from the centre at 16:9 with wide_2d on; the flat light-blue ground (symptoms table; the user: "looks like a
+  missing texture or something").
+- GitHub, fork (nacholuver1/kessen3-ps2recomp, private): the 3 commits are on main. My first push had created a side
+  branch "kessen3"; I deleted that branch again after confirming main held the same commit.
