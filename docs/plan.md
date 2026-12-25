@@ -793,3 +793,23 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
   missing texture or something").
 - GitHub, fork (nacholuver1/kessen3-ps2recomp, private): the 3 commits are on main. My first push had created a side
   branch "kessen3"; I deleted that branch again after confirming main held the same commit.
+- Item 4 (12-24): desk update in docs/ps2-unused-detail.md (textures first; both need downloads and the user's say).
+- Item 5 (12-24): tools/package.py makes a private test package (program, libraries, resources, notices; never game data
+  or game code; runs content-check; 36.6 MB). content-check did not know this game's DLL names (k3_game/k3_audit): added,
+  and seen to block one. First start from the unzipped zip, criteria "clean folder, content check clean, reaches the
+  title": PASS on launch 2 of 2 (launch 1 quit after 9 s: MODULES not extracted next to the ELF; test setup error that
+  is also a real gap). The game-code DLL was copied in by hand. NOT a player release. Gaps before one: (1) no first-start
+  build of the game code; (2) no automatic extraction of the ELF/MODULES from the player's disc; (3) licence texts for the
+  bundled DLLs (FFmpeg LGPL text and source offer, etc.) not in the package (THIRD_PARTY_NOTICES lists this); (4) README
+  status is out of date.
+- Item 5, Fable's conditions: the package is NOT usable by a player. In the start test the game-code DLLs came from
+  out/kessen3/Release/game/code and SLUS_211.19, MODULES, SYSTEM.CNF from work/game (all local, none in the zip).
+  Launch 1's silent quit is an open fault (symptoms table): no message shown or logged beyond the module warnings.
+  RELEASE BLOCKERS: no first-start build; no disc extraction; missing licence texts for bundled DLLs; stale README;
+  silent quit. content-check blocks k3_game, k3_audit, kessen2_game, kessen2_audit (checked together).
+
+## Queue for the user (end of Auto Mode work, Thu 12-24)
+- Not reached: a won battle and its result screen, a duel, the next battle and later chapters (item 1 stopped at 5 of 8).
+- Your eye: name tags away from the centre at 16:9 with wide_2d on; army banners and trees; the flat light-blue ground.
+- Recompiler/runtime fix for the map-screen stop: implemented, NOT validated (never reproduced).
+- Decisions: sharper textures/movies (features plus downloads); any release work (blockers above).

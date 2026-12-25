@@ -61,3 +61,19 @@ live in the data files. Check the game's options screens in a run before adding 
 
 - No graphics-stream capture, no model or battle-code analysis, no listening or visual test.
 - Compressed or unknown containers on the disc were not unpacked.
+
+## Update 2026-12-24 (desk only): sharper textures and movies, what it would take
+Changed since the survey: widescreen and 3x internal resolution work (both off by default). `ai_movies` and
+`hd_textures` are settings keys that are read but do nothing: the code was not brought over from Kessen II.
+
+| | Textures | Movies |
+|---|---|---|
+| Source on disc (measured 12-22) | about 14,200 ready-made 8-bit upload blocks in `K3RES.BIN`, about 670 in `MODELS.BIN`, largest 512x512 | 149 MPEG-2 sequences, progressive, 640x336 / 640x448; `MOVIE.BIN` 3.75 GB, so roughly 2-4 hours of footage (from the declared bit rates) |
+| Kessen II code to port | `hd_textures.cpp` + `hd_textures_disc.cpp` (about 1,100 lines) | `ai_movies.cpp` + `ai_movies_play.cpp` (about 780 lines) |
+| Specific to Kessen II, must be redone | how textures lie in the archives, the lists of special sheets | the hooks into the movie library and the movie list |
+| Downloads on the player's PC | Real-ESRGAN (ncnn Vulkan) | Real-ESRGAN and FFmpeg |
+| Main risk | the disc reader must name each texture exactly as the renderer does (check against dumps first); upscalers wipe fine grain | long processing; a movie that does not match must fall back to the original |
+| Cheapest first proof (needs one launch) | dump the textures the renderer sees in one battle and check the disc reader reproduces their names | upscale one short movie by hand and compare on screen |
+
+Recommendation: textures first (visible in every battle; the proof is cheap and settles whether the disc route works).
+Before either, try 3x internal resolution, which costs nothing. Both stay the user's decision: they add features and downloads.
