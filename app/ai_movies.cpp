@@ -166,12 +166,14 @@ namespace kessen2
                          workDir()))
                 return why = "FFmpeg could not read it", false;
             const size_t frames = countFiles(in);
-            if (!frames || !upscalerRun(L"-i " + q(in) + L" -o " + q(up) + L" -n realesr-animevideov3 -s 2 -f png"))
+            // Real-ESRGAN's own thread counts leave the graphics card about half idle: 4 readers, 4 on the card,
+            // 4 writers. JPEG (the writer uses top quality, no colour subsampling) saves much faster than PNG.
+            if (!frames || !upscalerRun(L"-i " + q(in) + L" -o " + q(up) + L" -n realesr-animevideov3 -s 2 -f jpg -j 4:4:4"))
                 return why = "Real-ESRGAN failed (it needs a graphics card with Vulkan)", false;
             if (countFiles(up) != frames)
                 return why = "Real-ESRGAN did not finish every frame", false;
-            if (!toolRun(ffmpegExe(), L"-v error -xerror -y -framerate 30000/1001 -i " + q(up / "%06d.png") +
-                                          L" -c:v h264_mf -b:v 8M -rate_control quality -quality 80 -pix_fmt nv12 " + q(out),
+            if (!toolRun(ffmpegExe(), L"-v error -xerror -y -framerate 30000/1001 -i " + q(up / "%06d.jpg") +
+                                          L" -vf scale=out_range=tv -c:v h264_mf -b:v 8M -rate_control quality -quality 80 -pix_fmt nv12 " + q(out),
                          workDir()))
                 return why = "FFmpeg could not encode it (Windows' H.264 encoder, Media Foundation, is needed)", false;
             fs::rename(out, aiMoviesDir() / (std::to_string(m.lbn) + ".mp4"), ec);

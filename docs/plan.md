@@ -1016,3 +1016,13 @@ Runs 89 (A, hd on) and 90 (B, hd off): run-auto.ps1 -Seconds 600, drive.sh, same
   right, no 5 s window under 58 vps; a start-up underrun is recorded, not a fail.
 - 12-26 run99 RESULT: PASS (306/312 and 4919/4920 drawn, min vps 59.9, no underruns; shots checked).
 - 12-26 Commits: fork kessen3 pushed to k3 main (its only branch, the one this local branch tracks).
+
+- 12-26 08:10 FASTER AI-MOVIE MAKING (user: "Yes, make change 1"). Real-ESRGAN `-j 4:4:4`, JPEG temp frames,
+  `-vf scale=out_range=tv` at encode (app/ai_movies.cpp). Bench, movie 14 (752 frames): upscale 32.4 s (GPU 47% busy)
+  -> 10.6 s (88%). New exe made movies 0/1/14: frames 150/2477/752 as before, mean Y/U/V within 0.3 of the PNG-made
+  copies, PSNR old vs new 45.6-50.5 dB; peak GPU memory use +440 MB. Per movie 752 frames ~25 s, 2477 frames ~97 s
+  (before ~43 s per 752 in the bench); plus a one-off ~2.5 min before the first movie (cause not measured).
+  All 149: ~3 h estimate. No game launch (file format unchanged). Recipe string kept: old copies are not remade.
+  Not done: overlapping the steps (change 2). Codex skipped: tool settings only, <150 lines.
+  Fable APPROVED the local commit and push to the private origin (08:15). Not yet checked in game (drawn share of the
+  remade movies unverified until the next approved run). Codex skip reason: above.
