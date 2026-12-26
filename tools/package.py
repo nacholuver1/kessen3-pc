@@ -27,6 +27,7 @@ def main():
         sys.exit("%s(.zip) already exists: move it first" % folder)
     os.makedirs(folder)
     shutil.copy2(os.path.join(a.build, "kessen3.exe"), folder)
+    shutil.copy2(os.path.join(a.build, "ffmpeg.exe"), folder)  # makes the sharper movies
     for f in sorted(os.listdir(a.build)):
         low = f.lower()
         if low.endswith(".dll") and not low.startswith(("k3_game", "k3_audit")):

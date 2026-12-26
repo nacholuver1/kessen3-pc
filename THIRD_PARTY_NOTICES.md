@@ -28,7 +28,7 @@ must carry each licence text next to the exe.
 
 ## Runtime libraries in the build
 - **raylib** (zlib licence), **Dear ImGui** (MIT), **rlImGui** (zlib), **xxHash** (BSD-2-Clause).
-- **FFmpeg**: LGPL shared build (System233/ffmpeg-msvc-prebuilt), LGPL-2.1-or-later, https://ffmpeg.org.
+- **FFmpeg**: LGPL shared build (System233/ffmpeg-msvc-prebuilt), LGPL-2.1-or-later, https://ffmpeg.org. `ffmpeg.exe` from the same build makes the sharper movies.
 
 ## Compiler shipped in the release (`compiler\` folder)
 - **LLVM / Clang / LLD** 23.1.6 (`clang.exe`, `lld-link.exe`, clang's resource headers under `compiler\lib\clang\23\include`):
@@ -40,11 +40,13 @@ must carry each licence text next to the exe.
 
 ## Optional steps (run on the player's PC, not shipped)
 - **Real-ESRGAN ncnn Vulkan** (program MIT; ncnn and models BSD-3-Clause), https://github.com/xinntao/Real-ESRGAN,
-  release v0.2.5.0, downloaded when the player asks (`--make-hd-textures`), pinned by SHA-256.
+  release v0.2.5.0, downloaded when the player asks (`--make-hd-textures`, `--make-ai-movies`), pinned by SHA-256.
 
 ## Code and ideas from our other projects
 - Launcher, settings, updater, card import, system-info log block: our own Kessen II PC (GPL-3.0) and Crimson Skies PC (MIT).
   The launcher's row layout follows darkuni's recomp menus (https://github.com/darkuni/outrun-arcade-recomp, MIT, Copyright (c) 2026 darkuni).
+- Sharper movies (`app/ai_movies.cpp`, `ai_movies_play.cpp`): from Kessen II PC (GPL-3.0), the method first made for Crimson Skies PC
+  (MIT), with the realesr-animevideov3 model.
 - Sharper textures (`app/hd_textures.cpp`, `hd_textures_disc.cpp`, `upscaler.cpp`, `portable_fetch.cpp`): from Kessen II PC
   (GPL-3.0), the method first made for Crimson Skies PC (MIT). The disc reader names textures as PCSX2 does and uses the
   layout of its GS column tables (PCSX2, GPL-3.0+), hashing with xxHash (BSD-2-Clause).

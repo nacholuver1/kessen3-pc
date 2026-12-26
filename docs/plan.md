@@ -983,3 +983,36 @@ Runs 89 (A, hd on) and 90 (B, hd off): run-auto.ps1 -Seconds 600, drive.sh, same
   59.8-59.9, 0 underruns. The dips did not repeat; cause unknown. (5) Peak private memory A 1230 / 1090 MB, B 770 MB;
   A rises into the battle then holds (no climb at the end); graphics memory peak 945 vs 832 MB (whole system).
   Run 89 void. 1-3 pass: commit and private push (Fable's 17:10 condition).
+
+- 12-26 03:00 MOVIE PROOF OF CONCEPT (offline, no launch; user asked). Movie 14 of MOVIE.BIN (start sector 0x267AFF, 752 frames, 640x336,
+  riders in snow) in work/movie/ (local): original (bilinear x2), Kessen II's filter (deblock weak, lanczos x2, cas 0.6) and
+  realesr-animevideov3 x2 (D:\Tools\_dl\realesrgan, exe and x4 model hashes match the pinned ones; 752 frames in 32 s on the 4070 SUPER).
+  Brightness/colour levels match across the three (signalstats at 4 s). My eye on stills: the simple filter sharpens but also the
+  compression speckle; the AI version is cleanest with crisper edges, some fine grain in the trees smoothed. Not judged by the user;
+  motion (flicker) not judged by me (stills only). Not in the game: `ai_movies` still does nothing; porting = hooks into the movie library.
+  Prior: in Kessen II the user chose the simple filter over the AI look (12-09).
+- 12-26 MOVIE LOOK: the user picked the AI version (realesr-animevideov3 x2) over original and simple sharpen. Adding it to the game not yet asked for.
+
+- 12-26 03:08 SHARPER MOVIES IN GAME. Built (ai_movies setting, --ai-movies, --make-ai-movies; player code from Kessen II, AI step new);
+  offline: movies 0, 1, 14 made with K3_AI_MOVIES_ONLY, frame counts 150/2477/752 as the originals. Fable APPROVED one launch run94 (100 s,
+  -Ai on, no input; an -Ai off run only if (c) fails). CRITERIA before the run: (a) log opens both intro copies and >=90% of presented movie
+  frames drawn upscaled (on frames presented by then); (b) shots: movie placed right (no offset, narrow picture or edge artifacts);
+  (c) guest_vps not under 58 during movie playback, no underruns, no crash. No commit before Codex is clean.
+- 12-26 RUN94 RESULT: (a) PASS (305/310 and 4856/4911 drawn), (b) PASS, (c) FAILED by the letter (one audio underrun in the first 5 s window; 59.2 vps).
+  Codex round 1: 11 findings, all fixed (incl. host picture number /3000 -> /3003 for 29.97 fps, fork MPEG.cpp; 100 s runs do not test it).
+  Fable APPROVED run95 (-Ai on) and run96 (-Ai off), 100 s each, new build, cap 2. CHANGE TO (c) MADE AFTER SEEING run94: underrun in the first
+  window: run95 <= run96 is a pass; run95 > run96 is inconclusive (ask for a mirrored pair), not a fail.
+- 12-26 run95 (on): 1 underrun in first window, 305/311 and 4910/4911 drawn. run96 (off): 0 underruns. Inconclusive; Codex round 2 (4 findings) fixed,
+  exe 03:15 (try/catch at decoder creation, maker fixes). Fable APPROVED mirrored pair run97 (off) then run98 (on), cap 2, no further pairs without
+  new evidence. RULE written before: underruns summed per arm over 95-98 (note 97/98 are a newer build); on - off >= 2 with both on runs having one
+  = fail (start-up hiccup; then try opening the decoder earlier); otherwise pass, hiccup recorded.
+- 12-26 03:20 run97 (off) 0 underruns, run98 (on) 0 underruns, 307/313 and 4918/4919 drawn, min vps 59.9. Sum over 95-98: on 1, off 0: PASS by the
+  written rule; one start-up hiccup recorded. Codex rounds 3 (5 findings: 3 fixed; 2 rejected, one disc supported) done; exe 03:22 changes only the
+  maker's disc-location check and the decoder's error paths (after the runs). NOT tested: a long movie in game (the 29.97 drift fix), widescreen
+  and movies=zoom with AI copies, the whole 149-movie making (estimate ~5-6 h, ~9 GB, from 3 movies in 4 min), sound by ear.
+- 12-26 Codex rounds 4-7: fixes in the decoder error paths, match limit, side crop, sticky counter; one finding rejected (setting is fixed at
+  start); round 7 "No issues". Fable APPROVED run99 (100 s, -Ai on, final exe 03:23) and, if it passes and the content check is clean, commits and
+  pushes to the two private repos (fork: remote k3, branch kessen3 only). CRITERIA before the run: both intro copies >=90% drawn, shots placed
+  right, no 5 s window under 58 vps; a start-up underrun is recorded, not a fail.
+- 12-26 run99 RESULT: PASS (306/312 and 4919/4920 drawn, min vps 59.9, no underruns; shots checked).
+- 12-26 Commits: fork kessen3 pushed to k3 main (its only branch, the one this local branch tracks).

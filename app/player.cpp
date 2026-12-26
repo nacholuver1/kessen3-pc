@@ -1,6 +1,7 @@
 // In-game player features. Runs on the host window thread (playerFrame, playerWindowInit) and, for bindings and
 // rumble, on the game thread that reads the pad (raylib's input state is read the same way by the pad backend).
 #include "player.h"
+#include "ai_movies.h"
 #include "fig_present.h"
 
 #include "gs_pcsx2.h"
@@ -193,6 +194,7 @@ namespace kessen2
         uint64_t g_lastPictures = 0;
         double g_lastMovieTime = 0.0;
         bool g_sawMovie = false;
+        bool g_movieOn = false; // for the sharper movies, drawn in the overlay step
         float g_shownCrop = 1.0f;
 
         // The mouse as the window thread last saw it, for the game thread's pad reads:
@@ -436,6 +438,7 @@ namespace kessen2
             ps2SetDisplayCrop(crop);
         }
         updateMouse();
+        g_movieOn = movie;
         setGsButtonIcons(buttonIconStyle()); // each frame: a pad can be plugged in or swapped at any time
         setGsMenuFont(activeSettings().menuFont == "sharp");
         setGsBattleHud(battleHudMode(activeSettings()));
@@ -463,6 +466,7 @@ namespace kessen2
             else
                 note("Internal resolution needs the PCSX2 renderer");
         }
+        aiMoviesDraw(g_movieOn); // the sharper copy over the movie, under the notes (and in screenshots)
         // F12: screenshot. F9, or F12 with Diagnostics on: a bug capture too (memory and a few frames of drawing data).
         const bool f9 = IsKeyPressed(KEY_F9);
         if (f9 || IsKeyPressed(KEY_F12))
@@ -494,6 +498,7 @@ namespace kessen2
 
     void playerShutdown()
     {
+        aiMoviesShutdown();
         if (g_rumbleOn.load())
             winRumble(0, 0.0f, 0.0f);
     }

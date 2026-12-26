@@ -31,6 +31,8 @@ namespace kessen2
             {"vcomp140.dll", "8f72ef2e483465444b2059fc6744d6cb22cd8d8a27f6fa56befd2a42dcd0f78b"},
             {"models/realesrgan-x4plus.param", "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86"},
             {"models/realesrgan-x4plus.bin", "713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf"},
+            {"models/realesr-animevideov3-x2.param", "b88ff4f00ebf019a7fdac17fdd45a7fd3665d37509efc5baf2e4da2e24420a04"},
+            {"models/realesr-animevideov3-x2.bin", "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d"},
             {"models/realesr-animevideov3-x4.param", "850a248e7c14c27e5bd8cf7265113a9441036a7db63963bb8aa5169d788a435e"},
             {"models/realesr-animevideov3-x4.bin", "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d"},
         };
@@ -74,6 +76,11 @@ namespace kessen2
 
     bool upscalerRun(const std::wstring &args)
     {
+        return toolRun(toolDir() / "realesrgan-ncnn-vulkan.exe", args, toolDir());
+    }
+
+    bool toolRun(const fs::path &exe, const std::wstring &args, const fs::path &cwd)
+    {
         // Whatever runs in this job ends with this program, however it ends.
         static const HANDLE job = []
         {
@@ -87,7 +94,7 @@ namespace kessen2
             }
             return j;
         }();
-        std::wstring cmd = L"\"" + (toolDir() / "realesrgan-ncnn-vulkan.exe").wstring() + L"\" " + args;
+        std::wstring cmd = L"\"" + exe.wstring() + L"\" " + args;
         SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
         const HANDLE nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
         STARTUPINFOW si{};
@@ -98,7 +105,7 @@ namespace kessen2
         PROCESS_INFORMATION pi{};
         const bool started = CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE,
                                             CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED, nullptr,
-                                            toolDir().wstring().c_str(), &si, &pi);
+                                            cwd.wstring().c_str(), &si, &pi);
         if (nul != INVALID_HANDLE_VALUE)
             CloseHandle(nul);
         if (!started)

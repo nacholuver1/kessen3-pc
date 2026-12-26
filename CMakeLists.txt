@@ -59,6 +59,7 @@ add_executable(kessen3
     app/frame_stats.cpp app/early_env.cpp app/game_code.cpp app/sysinfo.cpp app/cpu_check.cpp app/wide2d.cpp
     app/disc_finder.cpp app/boot_elf.cpp app/async_log.cpp
     app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp
+    app/ai_movies.cpp app/ai_movies_play.cpp
     ${K3_RC})
 target_compile_definitions(kessen3 PRIVATE K2_GAME_DLL=1 K3_BUILD=1 K3_VERSION="${K3_VERSION_STRING}")
 target_include_directories(kessen3 PRIVATE "${CMAKE_SOURCE_DIR}/app")
@@ -117,4 +118,8 @@ target_link_libraries(kessen3 PRIVATE kzspu2 ps2_iop)
 
 # FFmpeg runtime DLLs (movie playback) next to the exe, the same way the toolkit stages its runner.
 ps2x_stage_ffmpeg_runtime_dlls(kessen3)
+# ffmpeg.exe (the same LGPL build) makes the sharper movies (app/ai_movies.cpp).
+add_custom_command(TARGET kessen3 POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_SOURCE_DIR}/external/ffmpeg/bin/ffmpeg.exe" "$<TARGET_FILE_DIR:kessen3>/ffmpeg.exe"
+    COMMENT "Staging ffmpeg.exe" VERBATIM)
 target_link_libraries(kessen3 PRIVATE ffmpeg)
