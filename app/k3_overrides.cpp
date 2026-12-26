@@ -126,7 +126,7 @@ namespace
     void groundCells(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
         const uint32_t terrain = getRegU32(ctx, 4), slot = getRegU32(ctx, 5), camera = getRegU32(ctx, 18);
-        const uint32_t list = terrain + 0x109008u + slot * 16396u;
+        const uint32_t list = terrain + 0x109008u + slot * 16396u; // K3-ADDR-OK: offset inside the terrain object
         const uint8_t *cam = guestRange(rdram, camera, 12u);
         const uint8_t *countAt = slot < 2u ? guestRange(rdram, list + 0x4008u, 4u) : nullptr;
         if (cam && countAt)

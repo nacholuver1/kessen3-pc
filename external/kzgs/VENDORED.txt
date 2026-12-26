@@ -28,3 +28,5 @@ fetched, not committed, and needs PCSX2's Windows dependency bundle (tools/fetch
   HUD-sheet column (a short line beside the dragon).
 - src/kzgs.cpp (Kessen III, 2026-12-24): KZGS_SLOW_LOG=<ms> diagnostic (slow GS commands, ring-full waits, GS thread
   stack samples during a slow command).
+- tools/patches/pcsx2-short-textures.patch (Kessen III, 2026-12-25): officer bodies (256x384 pictures in 256x512 textures)
+  find their replacement by the rows the disc has; KZGS_HD_LOG=1 names each replacement asked for.

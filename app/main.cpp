@@ -1,12 +1,13 @@
 // Kessen III PC: entry point, stage 1 (first boot). Test-run path only: the disc image and the boot ELF are given
 // on the command line, the game code is game\code\k3_game.dll (built by tools/build_game_clang.py). No launcher,
-// updater, first-start build, HD packs or AI features yet (docs/port-stage1.md lists what was left out).
+// updater or first-start build yet (docs/port-stage1.md lists what was left out).
 // Adapted from Kessen I's and Kessen II's main.cpp.
 //
 //   kessen3 --iso <disc.iso> [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup]
 //           [--probe LIST] [--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu (default pcsx2)] [--spu2 toolkit|pcsx2]
 //           [--input SCRIPT] [--record FILE] [--replay FILE] [--shots-dir DIR [--shot-every N]] [--selftest]
 //           [--<setting> VALUE]  (kSettingFlags below; this run only)
+//   kessen3 --make-hd-textures --iso <disc.iso>   makes the sharper textures (app/hd_textures.h), then exits; the game does not start
 //
 // A normal run reads kessen3.ini beside the exe. Test runs (--seconds, --input, --replay, --selftest) ignore it.
 //
@@ -18,6 +19,7 @@
 #include "async_log.h"
 #include "ee_sampler.h"
 #include "gs_pcsx2.h"
+#include "hd_textures.h"
 #include "input_record.h"
 #include "input_script.h"
 #include "kessen2_overrides.h"
@@ -70,6 +72,7 @@ namespace
         bool idleSkip = true;
         bool hostCatchUp = true;
         bool selfTest = false;
+        bool makeHdTextures = false;
         kessen2::Vu1Engine vu1 = kessen2::Vu1Engine::MicroVU;
         kessen2::GsRenderer gs = kessen2::GsRenderer::Pcsx2;
         kessen2::Spu2Engine spu2 = kessen2::Spu2Engine::Toolkit;
@@ -84,7 +87,7 @@ namespace
     const char *const kSettingFlags[] = {
         "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
         "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
-        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d"};
+        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d", "--hd-textures"};
 
     struct WideArgs
     {
@@ -146,6 +149,8 @@ namespace
                 opt.hostCatchUp = false;
             else if (a == "--selftest")
                 opt.selfTest = true;
+            else if (a == "--make-hd-textures")
+                opt.makeHdTextures = true;
             else if (a == "--iso" || a == "--elf" || a == "--seconds" || a == "--shots-dir" || a == "--shot-every" || a == "--probe" ||
                      a == "--input" || a == "--record" || a == "--replay" || a == "--vu1" || a == "--gs" || a == "--spu2")
             {
@@ -230,7 +235,7 @@ namespace
                 std::cerr << "[kessen3] unknown argument " << a
                           << "\nusage: kessen3 --iso <disc.iso> [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup] [--probe LIST] "
                              "[--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu] [--spu2 toolkit|pcsx2] [--input SCRIPT] [--record FILE] [--replay FILE] "
-                             "[--shots-dir <folder> [--shot-every N]] [--selftest]\nsettings for this run:";
+                             "[--shots-dir <folder> [--shot-every N]] [--selftest] | --make-hd-textures --iso <disc.iso>\nsettings for this run:";
                 for (const char *f : kSettingFlags)
                     std::cerr << " " << f;
                 std::cerr << "\n(--wide-2d is not working yet on this game)\n";
@@ -312,6 +317,22 @@ int main(int argc, char *argv[])
     std::error_code ec;
     kessen2::wide2d::setEnabled(false); // until the settings are read
 
+    if (opt.makeHdTextures) // a step of its own: no game, no window
+    {
+        int rc = 1;
+        try
+        {
+            rc = kessen2::hdTexturesMake(opt.iso);
+        }
+        catch (const std::exception &e)
+        {
+            std::cout << "The sharper textures could not be made: " << e.what() << std::endl;
+        }
+        std::cout.flush();
+        kessen2::asyncLogFinish();
+        std::_Exit(rc);
+    }
+
     if (opt.iso.empty() || !std::filesystem::is_regular_file(opt.iso, ec) || !std::filesystem::is_regular_file(opt.elf, ec))
     {
         std::cerr << "[kessen3] need the disc image (" << u8(opt.iso) << ") and the boot ELF (" << u8(opt.elf) << ")\n";
@@ -330,13 +351,17 @@ int main(int argc, char *argv[])
         }
         ++e;
     }
-    _putenv_s("K2_GS_HD_TEXTURES", "0");
 
     const bool testRun = opt.seconds > 0 || opt.replay || opt.selfTest || kessen2::hasInputScript();
     kessen2::Settings s = kessen2::loadSettings(!testRun, opt.overrides);
     // Kessen II features keyed to its game addresses or textures stay off, whatever the file says.
     s.buttonIcons = s.menuFont = s.battleHud = "original";
     kessen2::activeSettings() = s;
+    // Sharper textures: the setting alone decides, and only a pack made to the end is used.
+    const bool hdMade = s.hdTextures && kessen2::hdTexturesMade();
+    _putenv_s("K2_GS_HD_TEXTURES", hdMade ? "1" : "0");
+    if (s.hdTextures)
+        std::cout << "[kessen3] sharper textures: " << (hdMade ? "on" : "not made yet, so off (run kessen3 --make-hd-textures --iso <disc.iso> once)") << std::endl;
     // Environment switches, set only for non-default values; a switch set by hand wins.
     const kessen2::Settings d = kessen2::defaultSettings();
     auto setEnv = [](bool changed, const char *name, const std::string &value)

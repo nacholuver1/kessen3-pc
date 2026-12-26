@@ -58,6 +58,7 @@ add_executable(kessen3
     app/flip_counter.cpp app/timeline_log.cpp app/ee_sampler.cpp app/settings.cpp app/player.cpp app/win_platform.cpp
     app/frame_stats.cpp app/early_env.cpp app/game_code.cpp app/sysinfo.cpp app/cpu_check.cpp app/wide2d.cpp
     app/disc_finder.cpp app/boot_elf.cpp app/async_log.cpp
+    app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp
     ${K3_RC})
 target_compile_definitions(kessen3 PRIVATE K2_GAME_DLL=1 K3_BUILD=1 K3_VERSION="${K3_VERSION_STRING}")
 target_include_directories(kessen3 PRIVATE "${CMAKE_SOURCE_DIR}/app")
@@ -90,6 +91,9 @@ endif()
 set(KZVU_BUILD_TEST OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/kzvu)
 target_link_libraries(kessen3 PRIVATE kzvu)
+
+# xxhash.h (BSD-2-Clause, from PCSX2's 3rdparty): the texture names of app/hd_textures_disc.cpp.
+set_source_files_properties(app/hd_textures_disc.cpp PROPERTIES INCLUDE_DIRECTORIES "${KZVU_PCSX2_DIR}/3rdparty/include")
 
 # PCSX2's hardware GS renderer: kzgs, with PCSX2's Windows dependency bundle (copied with the tree).
 set(KZGS_PCSX2_DIR "${KZVU_PCSX2_DIR}" CACHE PATH "PCSX2 source tree for kzgs")

@@ -65,6 +65,7 @@ live in the data files. Check the game's options screens in a run before adding 
 ## Update 2026-12-24 (desk only): sharper textures and movies, what it would take
 Changed since the survey: widescreen and 3x internal resolution work (both off by default). `ai_movies` and
 `hd_textures` are settings keys that are read but do nothing: the code was not brought over from Kessen II.
+(2026-12-25: `hd_textures` now works, off by default; see docs/plan.md "Sharper textures". `ai_movies` still does nothing.)
 
 | | Textures | Movies |
 |---|---|---|

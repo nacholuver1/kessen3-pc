@@ -40,11 +40,14 @@ must carry each licence text next to the exe.
 
 ## Optional steps (run on the player's PC, not shipped)
 - **Real-ESRGAN ncnn Vulkan** (program MIT; ncnn and models BSD-3-Clause), https://github.com/xinntao/Real-ESRGAN,
-  downloaded when the player asks, pinned by SHA-256.
+  release v0.2.5.0, downloaded when the player asks (`--make-hd-textures`), pinned by SHA-256.
 
 ## Code and ideas from our other projects
 - Launcher, settings, updater, card import, system-info log block: our own Kessen II PC (GPL-3.0) and Crimson Skies PC (MIT).
   The launcher's row layout follows darkuni's recomp menus (https://github.com/darkuni/outrun-arcade-recomp, MIT, Copyright (c) 2026 darkuni).
+- Sharper textures (`app/hd_textures.cpp`, `hd_textures_disc.cpp`, `upscaler.cpp`, `portable_fetch.cpp`): from Kessen II PC
+  (GPL-3.0), the method first made for Crimson Skies PC (MIT). The disc reader names textures as PCSX2 does and uses the
+  layout of its GS column tables (PCSX2, GPL-3.0+), hashing with xxHash (BSD-2-Clause).
 
 ## Studied, not copied
 - PCSX2 (reference for correct behaviour), Play! (https://github.com/jpd002/Play-), ps2sdk (https://github.com/ps2dev/ps2sdk).

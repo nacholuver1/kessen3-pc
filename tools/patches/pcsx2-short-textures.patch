@@ -1,0 +1,104 @@
+diff --git a/pcsx2/GS/Renderers/HW/GSTextureCache.cpp b/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
+index 682e972..ddb0930 100644
+--- a/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
++++ b/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
+@@ -7222,6 +7222,8 @@ bool KzDrawMapWindow(const KzMapWindow& win, int w, int h, const u32* clut, u32*
+ bool KzIsSpriteSheet(u64 tex_hash);
+ bool KzDrawSpriteSheet(u64 tex_hash, const u32* clut, u32* dst);
+ 
++static GSTextureCache::HashType HashShortTexture(const GIFRegTEX0& TEX0); // Kessen III: below
++
+ GSTextureCache::HashCacheEntry* GSTextureCache::LookupHashCache(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, bool& paltex, const u32* clut, const GSVector2i* lod, SourceRegion region)
+ {
+ 	const int icons = KzButtonIconStyle();
+@@ -7462,6 +7464,18 @@ GSTextureCache::HashCacheEntry* GSTextureCache::LookupHashCache(const GIFRegTEX0
+ 		}
+ 	}
+ 
++	// Kessen III: a 256x512 texture with no replacement of its own may be an officer's body: it takes the short name, but only
++	// when the pack has a picture by that name. Every other texture keeps its name.
++	if (replace && !dump && (!lod || lod->x == lod->y) && TEX0.PSM == PSMT8 && TEX0.TW == 8 && TEX0.TH == 9 && TEX0.TBW >= 4 && clut && !region.HasX() && !region.HasY() &&
++		!g_gs_renderer->m_mem.m_clut.GetGPUTexture() && // a palette drawn by the GPU: clut may be stale, and the game's path wants indices
++		!GSTextureReplacements::HasReplacementTexture(key))
++	{
++		HashCacheKey short_key = key;
++		short_key.TEX0Hash = HashShortTexture(TEX0);
++		if (GSTextureReplacements::HasReplacementTexture(short_key))
++			key = short_key;
++	}
++
+ 	// check with the full key
+ 	auto it = m_hash_cache.find(key);
+ 
+@@ -9445,6 +9459,22 @@ __fi static GSTextureCache::HashType FinishBlockHash(BlockHashState& st)
+ 	return GSXXH3_64bits_digest(&st);
+ }
+ 
++// Kessen III: the officers' bodies are 256x384 pictures in a 256x512 texture. The rows below are whatever video memory still
++// holds, so the texture's own name changes from scene to scene. This is the name by the rows the disc has, in the same
++// block order (app/hd_textures_disc.cpp).
++static GSTextureCache::HashType HashShortTexture(const GIFRegTEX0& TEX0)
++{
++	const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[TEX0.PSM];
++	GSLocalMemory& mem = g_gs_renderer->m_mem;
++	const GSOffset off = mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM);
++	BlockHashState hash_st;
++	BlockHashReset(hash_st);
++	for (int y = 0; y < 384; y += psm.bs.y)
++		for (int x = 0; x < 256; x += psm.bs.x)
++			BlockHashAccumulate(hash_st, mem.BlockPtr(off.bn(x, y)));
++	return FinishBlockHash(hash_st);
++}
++
+ static void HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTextureCache::SourceRegion region, BlockHashState& hash_st, u8* temp)
+ {
+ 	const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[TEX0.PSM];
+diff --git a/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp b/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp
+index 41c98ca..3bd4308 100644
+--- a/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp
++++ b/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp
+@@ -20,6 +20,8 @@
+ 
+ #include <cinttypes>
+ #include <condition_variable>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <deque>
+ #include <functional>
+@@ -496,6 +498,11 @@ bool GSTextureReplacements::HasAnyReplacementTextures()
+ 	return !s_replacement_texture_filenames.empty();
+ }
+ 
++bool GSTextureReplacements::HasReplacementTexture(const GSTextureCache::HashCacheKey& hash)
++{
++	return s_replacement_texture_filenames.find(CreateTextureName(hash, 0)) != s_replacement_texture_filenames.end();
++}
++
+ bool GSTextureReplacements::HasReplacementTextureWithOtherPalette(const GSTextureCache::HashCacheKey& hash)
+ {
+ 	const TextureName name(CreateTextureName(hash.WithRemovedCLUTHash(), 0));
+@@ -513,6 +520,11 @@ GSTexture* GSTextureReplacements::LookupReplacementTexture(const GSTextureCache:
+ 	if (fnit == s_replacement_texture_filenames.end())
+ 		return nullptr;
+ 
++	// Kessen III: KZGS_HD_LOG=1 names each replacement as it is asked for.
++	static const bool log_names = std::getenv("KZGS_HD_LOG") != nullptr;
++	if (log_names)
++		std::fprintf(stderr, "[hd] %s\n", std::string(Path::GetFileName(fnit->second)).c_str());
++
+ 	// try the full cache first, to avoid reloading from disk
+ 	{
+ 		std::unique_lock<std::mutex> lock(s_replacement_texture_cache_mutex);
+diff --git a/pcsx2/GS/Renderers/HW/GSTextureReplacements.h b/pcsx2/GS/Renderers/HW/GSTextureReplacements.h
+index ef176ed..fdd9394 100644
+--- a/pcsx2/GS/Renderers/HW/GSTextureReplacements.h
++++ b/pcsx2/GS/Renderers/HW/GSTextureReplacements.h
+@@ -38,6 +38,7 @@ namespace GSTextureReplacements
+ 	u32 CalcMipmapLevelsForReplacement(u32 width, u32 height);
+ 
+ 	bool HasAnyReplacementTextures();
++	bool HasReplacementTexture(const GSTextureCache::HashCacheKey& hash); // Kessen III: by exactly this name
+ 	bool HasReplacementTextureWithOtherPalette(const GSTextureCache::HashCacheKey& hash);
+ 	GSTexture* LookupReplacementTexture(const GSTextureCache::HashCacheKey& hash, bool mipmap, bool* pending, std::pair<u8, u8>* alpha_minmax);
+ 	GSTexture* CreateReplacementTexture(const ReplacementTexture& rtex, bool mipmap);

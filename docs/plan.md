@@ -895,3 +895,91 @@ FABLE ANSWER (12-24 16:30; binding, replaces the caps above where stricter):
 - Free checks on the dips (Fable): both at the same moment in runs 87 and 84: the "Loading..." screen between the story
   movie and the battle scene (vsync ~13450-14050; screenshots), no disc writes (max 2.4 MB/s). A load; no repeat run.
   As written, the criterion did not exclude loads: recorded as FAILED, not cleared, cause = loading transition.
+
+## Sharper textures (2026-12-25, Auto Mode)
+- Offline proof (work/hd, sheet work/hd-proof.png): the disc reader names 56 of 65 captured textures exactly as the renderer
+  does (ground 9/9, characters 15/17, UI 12/13). 7 more have the right picture but names that include leftover video
+  memory (disc picture smaller than declared size: officer bodies 256x384 in 256x512). Replacements load in kzgs as is.
+  No mipmaps in any record. Coverage is one battle area and the menus.
+- First version (implementer's choice): ground, scenery, characters incl. the officer-body name fix; UI, backgrounds,
+  maps later. Off by default (setting hd_textures), made on the player's PC by a command-line step.
+- BUILT (offline only; the game has not been started with it; not committed, no Codex review yet):
+  - `--make-hd-textures --iso <disc>` (app/hd_textures*.cpp, upscaler.cpp, portable_fetch.cpp): 3316 textures wanted, 3230 made,
+    86 left as they are (grain lost), 0 failed. About 9 min 20 s at low priority on this PC (two parts: 96 s, then 461 s
+    after a deliberate hard stop), 3.3 GB on disk. Second run: nothing to do, 1.9 s. One blocked output file: exit 1 and no
+    `done.txt` (the game then leaves the pack alone); the re-run made that file again, byte for byte the same.
+    Peak memory of the maker about 1.9 GB (the disc image as Windows maps it included).
+  - Skipped on purpose: UI, backgrounds, maps, fonts, movies' stills, light effects, the 158 16-colour far-soldier sheets.
+  - Officer bodies: `tools/patches/pcsx2-short-textures.patch`. A 256x512 8-bit texture without a picture of its own is named
+    by its first 384 rows, only when the pack has that name. First try never fired: the renderer passes a mipmap range
+    even for one level (`lod->x == lod->y`), which the condition refused.
+  - Settings: `hd_textures = on` or `--hd-textures`; used only when the pack is complete. Test aid: `KZGS_HD_LOG=1`.
+- Replay evidence (18 captures with pictures, 36 frames, 3x, work/hd/caps.py, cmp.py): setting off = the build before the patch,
+  36 of 36 frames pixel-identical. On: 26 different textures replaced over all captures, among them both captured officer
+  bodies; the menu captures are unchanged. Identity pack (the originals as replacements): identical except at most about
+  0.01% of a frame's pixels in the officer scene, at the lower edge of the bodies' picture, where filtering reads one leftover row
+  (the pack repeats the last real row there). Pictures: work/hd/t/ba_1797979433.png, ba_battle.png, zoom.png.
+- Known limits: (a) on one battle ground the upscaler smoothed patches and drew a faint woven pattern; the grain check
+  looks at a whole texture and misses a local patch (next step: check and blend back per tile). (b) PCSX2 never drops loaded
+  replacements: 60-78 MB per captured scene, 5.9 GB if one session saw the whole pack. (c) Pictures load in the
+  background: a texture can show its original for some frames first. (d) The download itself is untested here (the
+  tool was copied from Kessen II's folder). (e) Coverage is one battle, one event scene and menus.
+- In-game test (needs approval, one launch, about 5 min, hd_textures on): log line says the pack is used; officers and
+  horses sharp in the first event scene, no wrong or magenta-looking picture; ground in the first battle (woven patch,
+  seams); change scene 3-4 times and watch for pop-in, hitches (`[perf:late]`), and the process's memory; then the
+  same stretch with the setting off.
+- Local detail loss, RULE WRITTEN BEFORE ANY RESULT (12-25, real 16:46): scenery only (characters are already matched to the original).
+  Measure: grain = a texel minus its 3x3 mean, original against the 4x picture shrunk back; share kept = sum(g0*g1)/sum(g0*g0), so
+  invented detail does not count as kept. Judged every 8 texels over a 24x24-texel window. Share <= 0.35: the original
+  (enlarged smoothly, as the console draws it); >= 0.65: the AI picture; smoothstep between, so the existing "under half" rule sits in the
+  middle. Windows whose original grain is under 1.5 of 255 (RMS) are left alone: nothing visible to lose. Weights are interpolated
+  between the window centres, wrapping where the texture repeats. No weight anywhere = the file must stay byte-identical. The
+  whole-texture rule (86 originals) is unchanged. Pass: the woven/foggy patch gone in the battle capture, stony ground still
+  sharp, no tile edges, untouched textures byte-identical. If over half of the scenery changes, the limits are too wide: say so.
+- User (12-25 17:xx): after the textures, do one small movie as a proof of concept (offline; before/after to show).
+  RESULT (12-25, real 17:05; recipe K3-3, full remake 9 min 21 s, so that untouched files could be compared): the woven/foggy ground is gone in the
+  battle capture and the stony ground stays sharp, no tile edges seen (work/hd/t/ground_fix.png). 1652 of 3230 files byte-identical to
+  the pack before, all 716 character ones among them; 1578 changed (63 % of 2514 scenery pictures). So the "over half changes = limits too wide"
+  line WAS CROSSED, by count. Limits kept as written, for review: the median changed picture is touched on 10 % of its area, 611 under 5 %, 318 over
+  half; 321 differ visibly (more than 8 of 255 on over 1 % of the area). Same 86 originals. This closes known limit (a) on the captured battle only.
+- Codex review 1 (6 findings, all accepted and fixed): (1) the short-name fallback skips palettes drawn by the GPU; (2) one PNG decoded at a
+  time; (3) `made.txt` lists what the maker wrote with a fingerprint: only those files, unchanged, are ever deleted; a player's own picture under
+  the same name is kept and used; (4) every file is checked on each run (fingerprint, else PNG checksums), damaged ones are set aside
+  (`.broken`) and remade; (5) a palette's transfer must have the exact length (the 4142 names are unchanged); (6) the program, its DLL and the models are
+  checked against SHA-256 values taken from the pinned zip before each use. Tests: truncated and altered file remade byte-identical, own pictures kept
+  also after a recipe change, altered program refused. (1) and (2) have no failing test: no capture has such a palette, and the
+  race was not provoked. Second review round still to do.
+- Codex: 8 rounds, last "No issues" (work/codex/hd-review*.md). Upscaler: copied from Kessen II on this PC, no download.
+- TEST (Fable, 12-25 17:10, approved 2 launches): A = --hd-textures on, B = off; run 87 route, 16:9, <= 600 s, hands off,
+  card aside/restored; no other writes to F:. Pass, before launch: (1) A logs replacements (> 0; misses are not logged);
+  (2) looks sharper at the officer scene (same times) and battle ground (views vary), nothing wrong/missing, HUD and
+  fonts unchanged; my eye only "looks sharper, not accepted"; side-by-side crops for the user; (3) no crash or
+  missing-target lines; (4) speed: PASS as "outside loads no window under 58 in A that B lacks, medians within 1"; else
+  "not cleared" and two more launches (B then A) approved; first-load hitches reported apart; the pack is likely in
+  Windows' file cache (just read by the maker); (5) process and graphics memory recorded, steady climb reported.
+  Then commit + private push if 1-3 pass and content check clean.
+- PAUSED by the user 12-25 17:1x, a few minutes into run 88 (A). Run stopped, card restored and verified; run 88 is
+  void. Left to do: runs A and B (as above), record, commit + push; then the small-movie proof. Texture work is uncommitted.
+
+## Texture test resumed (12-25, user: "Run the tests", real 22:03)
+Runs 89 (A, hd on) and 90 (B, hd off): run-auto.ps1 -Seconds 600, drive.sh, same build (exe 12-25 17:09), good card. Criteria = the 17:10 TEST entry, unchanged. Run 88 stays void.
+- Run 89 (A, 22:17): VOID, off course (clock-timed presses answered No to "load #1"; no battle, no replacements). Card restored. Lead only:
+  slow windows in the first 10 s (6.6-27.6 vps).
+- work/drive2.py presses only on the wanted screen (nearest of 7 references, mean grey difference < 6, else OFF COURSE).
+  Fable MODIFY then approved, written before run 90: two launches (90 = A, 91 = B); criterion-4 extra pair only if it
+  fires; any off-course run: stop and report. Check every gated press and the scene sequence before reading numbers;
+  compare speed by scene; the first 10 s COUNT under criterion 4 (also reported apart); report 5th percentile and low
+  windows per scene; A-then-B confounds order/file cache with hd (slow A + clean B = "not cleared"); log exe time,
+  commit, settings, card restore, other PC activity.
+- Runs 90 (A) / 91 (B), 22:38: both on course, no missing-target/underrun; median 60.0 both; p5 59.8 / 59.9. Windows
+  under 58: A two (vsync 291: 57.8, first 10 s; vsync 11104: 48.1, ~185 s, the story-skip load), B none. Criterion 4 FIRES
+  (the first window counts) -> "not cleared", the approved extra pair: run 92 = B, run 93 = A. Peak private memory A 980 MB,
+  B 770 MB; disc writes <= 1.2 MB/s.
+- RESULT, runs 90-93 (recorded 22:59; A = 90, 93; B = 91, 92; all on course by drive2.py): (1) replacements logged in A
+  (82 and 60 distinct names), none in B. (2) Looks slightly sharper at the officer scene and on the battle ground at
+  standard resolution (upscale 1), nothing wrong or missing, HUD and fonts unchanged: my eye only, NOT accepted
+  (work/hd/live-compare.png). (3) No missing-target/longwait lines; cards restored. (4) Speed: pair 1 not cleared (A 57.8
+  at start, 48.1 at the story-skip load; B none); pair 2 clean both (no window under 58); medians 60.0 in all four, p5
+  59.8-59.9, 0 underruns. The dips did not repeat; cause unknown. (5) Peak private memory A 1230 / 1090 MB, B 770 MB;
+  A rises into the battle then holds (no climb at the end); graphics memory peak 945 vs 832 MB (whole system).
+  Run 89 void. 1-3 pass: commit and private push (Fable's 17:10 condition).

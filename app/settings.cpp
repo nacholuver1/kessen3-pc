@@ -395,6 +395,7 @@ namespace kessen2
           << "anisotropic_filtering = " << s.anisotropy << "   # 0, 2, 4, 8, 16\n"
           << "edge_aa = " << (s.edgeAA ? "on" : "off") << "              # PS2 edge anti-aliasing (AA1)\n"
           << "sharpening = " << (s.sharpening ? "on" : "off") << "          # gentle sharpening of the game picture\n"
+          << "hd_textures = " << (s.hdTextures ? "on" : "off") << "         # sharper ground, scenery and characters; make them once first: kessen3 --make-hd-textures --iso <disc.iso>\n"
           << "volume = " << s.volume << "              # 0 to 100\n"
           << "sound_engine = " << s.soundEngine << "     # standard, pcsx2 (the PS2's reverb and noise effects)\n"
           << (s.iso.empty() ? std::string() : "iso = \"" + s.iso + "\"\n")
