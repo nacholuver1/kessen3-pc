@@ -50,6 +50,10 @@ the Windows SDK licence terms.
 | `xxhash` | built into the programs (kessen3.exe or the two tools in compiler/) |
 | `zlib` | z.dll, zlib1.dll |
 | `zstd` | zstd.dll (BSD licence chosen) |
+| `directx-headers` | built into the programs (kessen3.exe or the two tools in compiler/) |
+| `libdeflate` | inside OpenEXRCore-3_3.dll |
+| `libxml2` | inside compiler/lld-link.exe |
+| `llvm-third-party` | inside compiler/clang.exe and lld-link.exe |
 
 | File | SHA-256 | Source |
 |---|---|---|
@@ -105,3 +109,22 @@ the Windows SDK licence terms.
 | `zlib/LICENSE` | `e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2` | local copy: external/kzgs/deps/deps/share/doc/zlib/zlib/LICENSE |
 | `zstd/COPYING` | `f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505` | https://raw.githubusercontent.com/facebook/zstd/f8745da6ff1ad1e7bab384bd1f9d742439278e99/COPYING (tag v1.5.7) |
 | `zstd/LICENSE` | `7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8` | https://raw.githubusercontent.com/facebook/zstd/f8745da6ff1ad1e7bab384bd1f9d742439278e99/LICENSE (tag v1.5.7) |
+| `zlib/LICENSE-1.3.1-zlib1.txt` | `02421fcfbfb1d656ef0b6ff4cd3c39f2946f08c3219fa42db482add7ce1f53ea` | the licence comment in external/ffmpeg/include/zlib.h |
+| `ffnvcodec/LICENSE` | `72b60be67644d841bfd54a042875b5846294d357040dd7ac8e38bde20d9e8f97` | the licence comment in external/ffmpeg/include/ffnvcodec/nvEncodeAPI.h |
+| `amd-cas/LICENSE` | `d4c38dbd71f0f67946a32353b8134ef7fac35cda3eeaa02258843cab9942127c` | the licence comment in out/kessen3-player/Release/resources/shaders/common/ffx_cas.h |
+| `vma/LICENSE.txt` | `1c38a4cda5a3c6671b75eb0a14e7d67c7726a6bd0e4a80ee836980a9123a61de` | local copy: external/pcsx2/3rdparty/vulkan/include/LICENSE.txt |
+| `imgui/LICENSE-pcsx2-copy.txt` | `f20418b409e53c8c9f4e90917ff395554a60320d4dfbf833da89b339cad8628a` | local copy: external/pcsx2/3rdparty/imgui/LICENSE.txt |
+| `fmt/LICENSE-recompiler` | `25b5db04aa6070c12ac518b91cbd0a59725c050ecb091456e6ebc3d3eeb369cf` | local copy: out/ps2recomp/_deps/fmt-src/LICENSE |
+| `libdwarf/LGPL.txt` | `d2efc89fbb7533572a472d34e07964951810a3a4f8d3159ecc2dcaa1452c5c26` | local copy: out/ps2recomp/_deps/libdwarf-src/src/lib/libdwarf/LGPL.txt |
+| `libdwarf/LIBDWARFCOPYRIGHT` | `cb9d8086a7bcc28588fa5821e409b613494c6eea77b7b1d27c56560c12e7abff` | local copy: out/ps2recomp/_deps/libdwarf-src/src/lib/libdwarf/LIBDWARFCOPYRIGHT |
+| `clog/LICENSE` | `8c29231fd0034d4b1caaae8c0a63bce71f95cd8c4b0494c8588930b75c3d2155` | local copy: external/pcsx2/3rdparty/cpuinfo/deps/clog/LICENSE |
+| `glfw/LICENSE.md` | `7593ce7c7be05f3a0589ebc78091ba3db70f82c7a4acaea15a0b70230247df2c` | local copy: external/_deps/raylib-src/src/external/glfw/LICENSE.md |
+| `windows-sdk/sdk_license.rtf` | `0f4a26ac9dc50066f8a1bfeaaf3f092d1b9e4791df5487b9f3c31e7c3dc4d7f5` | local copy: Windows SDK 10.0.26100.0 Licenses/sdk_license.rtf |
+| `windows-sdk/sdk_third_party_notices.rtf` | `ebb6640a8246b39b70322c5cec9aad7a71e86ea7b86c9c604d3a7f3ff1b30e89` | local copy: Windows SDK 10.0.26100.0 Licenses/sdk_third_party_notices.rtf |
+| `raylib-bundled/NOTICES.txt` | `c89294ec244314f67e413976fcd12c9ffef1e0f3e71e30930bfd922984561734` | licence comments of raylib 5.5's src/external files |
+| `llvm-third-party/BLAKE3-LICENSE` | `6a94bedb8b707ed97f6e310d0d015ab14e0683ffa0a612b02958581b9cc9fc0e` | https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/llvm/lib/Support/BLAKE3/LICENSE |
+| `llvm-third-party/COPYRIGHT.regex` | `0424e57d4303164dc59a8509c20dae0518b853692e5c2b0e98b11816fdbc97c7` | https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/llvm/lib/Support/COPYRIGHT.regex |
+| `llvm-third-party/xxhash-NOTICE.txt` | `4eca3924b5c7daab59e93307726c44b21de2de1b0df21acf0f6a62f48f149891` | the licence comment in https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/llvm/lib/Support/xxhash.cpp |
+| `directx-headers/LICENSE` | `903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c` | https://raw.githubusercontent.com/microsoft/DirectX-Headers/v1.620.2/LICENSE |
+| `libdeflate/COPYING` | `4ad69099cb4374836fd27583d9991e2838cd86b6e4666ab26b2d32582c91e73a` | https://raw.githubusercontent.com/ebiggers/libdeflate/v1.22/COPYING (vcpkg's version on the bundle's build date) |
+| `libxml2/Copyright` | `c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd` | https://raw.githubusercontent.com/GNOME/libxml2/v2.9.12/Copyright (version named by LLVM's build_llvm_release.bat) |

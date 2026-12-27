@@ -31,6 +31,10 @@ release each belongs to and where the text came from). The platform layer (`app/
   (PNG Reference Library License), libjpeg-turbo (IJG and BSD-3-Clause), Zstandard (BSD), DirectX Shader Compiler
   (University of Illinois/NCSA), shaderc (Apache-2.0) with glslang and SPIRV-Tools/Headers, and Microsoft's
   `d3dcompiler_47.dll` (Windows SDK redistributable).
+- **Also built in:** GLFW (zlib) and raylib's single-file libraries, among them miniaudio and stb (each notice in
+  `licenses/raylib-bundled`), Vulkan Memory Allocator (MIT), DirectX-Headers (MIT), AMD FidelityFX CAS (MIT, also shipped
+  as shader source), cpuinfo's clog, NVIDIA's ffnvcodec headers (MIT, in FFmpeg), libdeflate (MIT, in OpenEXRCore), and in
+  `clang.exe`/`lld-link.exe`: LLVM's third-party parts, libxml2, zlib and Zstandard.
 - **The recompiler and analyzer** also contain ELFIO, toml11, {fmt}, nlohmann/json and rabbitizer (MIT) and libdwarf
   (LGPL-2.1).
 

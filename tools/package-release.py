@@ -12,6 +12,7 @@ anything under game/, settings, saves, logs, movies, textures, dev exes, .lib/.p
 The version comes from CMakeLists.txt (project VERSION).
 --no-reference (test only) skips the developer reference DLL: the zip is named ...-test.zip and has no
 compiler/expected_dlls.txt. A release zip is never made this way.
+--allow-missing-licences (test only) builds a ...-test.zip even though a licence text is missing.
 --plant (test only) adds one more file to the inventory, to prove the guards refuse it; nothing is published then.
 """
 import hashlib
@@ -57,7 +58,7 @@ if re.search(r"^CMAKE_BUILD_TYPE:[A-Z]+=.+$", cache.read_text(errors="replace"),
 files = [(rel / "kessen3.exe", "kessen3.exe"), (rel / "ffmpeg.exe", "ffmpeg.exe")]
 # Explicit inventory: the DLLs the build copied next to the exe (no links), and shader sources only under resources/.
 # Each DLL and the licenses/<folder>s that must ship with it (what is inside it too).
-_FFMPEG = "ffmpeg libass fribidi libvpx"
+_FFMPEG = "ffmpeg libass fribidi libvpx ffnvcodec"
 DLL_LICENCES = {
     **dict.fromkeys("Iex-3_3 IlmThread-3_3 OpenEXR-3_3 OpenEXRCore-3_3 OpenEXRUtil-3_3".split(), "openexr"),
     "Imath-3_1": "imath", "SDL2": "sdl2", "freetype": "freetype", "harfbuzz": "harfbuzz", "jpeg62": "libjpeg-turbo",
@@ -65,12 +66,14 @@ DLL_LICENCES = {
     **dict.fromkeys("brotlicommon brotlidec brotlienc".split(), "brotli"),
     **dict.fromkeys("jxl jxl_threads".split(), "libjxl highway"), "jxl_cms": "libjxl highway skcms",
     **dict.fromkeys("libsharpyuv libwebp libwebpdecoder libwebpdemux libwebpmux".split(), "libwebp"),
-    "libpng16": "libpng", "z": "zlib", "zlib1": "zlib", "zstd": "zstd", "dxcompiler": "dxc",
+    "libpng16": "libpng", "z": "zlib", "zlib1": "zlib", "OpenEXRCore-3_3": "openexr libdeflate", "zstd": "zstd", "dxcompiler": "dxc",
     "shaderc_shared": "shaderc glslang spirv-tools spirv-headers",
 }
 # Built into kessen3.exe or into compiler/ps2_recomp.exe and ps2_analyzer.exe.
 STATIC_LICENCES = """raylib imgui rlimgui xxhash cpuinfo d3d12memalloc fast_float fmt lzma simpleini vulkan-headers winwil
-xbyak smaa elfio toml11 libdwarf rabbitizer nlohmann-json""".split()
+xbyak smaa elfio toml11 libdwarf rabbitizer nlohmann-json glfw raylib-bundled vma clog directx-headers amd-cas""".split()
+# Inside compiler/clang.exe and lld-link.exe, beside LLVM's own licence; d3dcompiler_47.dll is Microsoft's.
+STATIC_LICENCES += "llvm-third-party libxml2 zlib zstd windows-sdk".split()
 RUNTIME_DLLS = sorted(p for p in rel.glob("*.dll") if not p.is_symlink())
 unknown = [p.name for p in RUNTIME_DLLS if p.stem not in DLL_LICENCES]
 if unknown:
@@ -97,8 +100,10 @@ for name in ("recomplauncher.json", "LICENSE", "THIRD_PARTY_NOTICES.md"):
 files.append((root / "docs" / "README-release.md", "README.md"))
 _needed = set(STATIC_LICENCES).union(*(DLL_LICENCES[p.stem].split() for p in RUNTIME_DLLS))
 _absent = sorted(c for c in _needed if not any((root / "licenses" / c).glob("*")))
-if _absent:
+if _absent and "--allow-missing-licences" not in sys.argv:
     sys.exit(f"no licence text in licenses/ for: {_absent}")
+if _absent:
+    print("TEST ONLY, licence texts still missing:", _absent)
 files.append((root / "licenses" / "README.md", "licenses/README.md"))
 for _c in sorted(p for p in (root / "licenses").iterdir() if p.is_dir()):
     files += [(p, f"licenses/{_c.name}/{p.name}") for p in sorted(_c.iterdir()) if p.is_file() and not p.is_symlink()]
@@ -203,7 +208,7 @@ manifest = "".join("%s %s\n" % (hashlib.sha256(src.read_bytes()).hexdigest(), na
                    for src, name in sorted(compiler, key=lambda f: f[1]))
 
 out.mkdir(parents=True, exist_ok=True)
-zip_path = out / f"Kessen3PC-{version}-Windows-x64{'' if reference else '-test'}.zip"
+zip_path = out / f"Kessen3PC-{version}-Windows-x64{'' if reference and not _absent else '-test'}.zip"
 final_path = zip_path
 zip_path = out / (final_path.name + ".candidate")   # published under the final name only after the check passes
 if zip_path.exists():
@@ -214,7 +219,7 @@ with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.writestr("compiler/manifest.txt", manifest)
 print(f"{zip_path} ({zip_path.stat().st_size / 1e6:.1f} MB, {len(files) + 1} files)")
 
-check = out / f"unpacked-{version}{'' if reference else '-test'}"
+check = out / f"unpacked-{version}{'' if reference and not _absent else '-test'}"
 if check.exists():
     sys.exit(f"remove {check} first (the check never deletes a folder)")
 with zipfile.ZipFile(zip_path) as z:

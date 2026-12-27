@@ -1085,3 +1085,5 @@ Task of this session: first-start setup (release plan, 12-27 item). Do not stop 
   --enable-gpl/nonfree), all notice/patent files taken, texts only, push only after content check + private-repo check.
   Publishing stays held for the user. Before publishing: consider hosting a copy of the FFmpeg build's sources (with
   FriBidi, LGPL) beside the release instead of only linking upstream.
+
+- 12-27: licence texts completed (user asked, approved the downloads in chat): notices for parts built into the programs, the FFmpeg bundle and clang/lld added to `licenses/`; a real (non-test) throwaway zip builds with all 72 files. libdeflate 1.22 is inferred from vcpkg on the bundle build date (2024-12-05).
