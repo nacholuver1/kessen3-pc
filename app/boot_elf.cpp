@@ -160,7 +160,7 @@ namespace kessen2
         std::vector<uint8_t> data;
         for (const Entry &e : root)
         {
-            if (!e.dir && _stricmp(e.name.c_str(), "SLUS_211.19") == 0)
+            if (!haveElf && !e.dir && _stricmp(e.name.c_str(), "SLUS_211.19") == 0)
             {
                 if (!readFile(f, e, data))
                     return error = "could not read SLUS_211.19 from the disc image", false;
@@ -221,6 +221,20 @@ namespace kessen2
         // download) is refused here, not later when the game needs the missing files.
         if (uint64_t(le32(pvd + 80)) * kSector > imageSize)
             return why = "the file is incomplete (shorter than the disc it describes)", false;
+        // The US disc has two layers, each with its own volume; the movies are on the second. An image of the first
+        // layer alone would start and then hang at the first movie. The second volume's size counts from 16 sectors
+        // before it.
+        {
+            const uint64_t layer1 = le32(pvd + 80);
+            uint8_t second[kSector];
+            f.clear();
+            f.seekg(layer1 * kSector);
+            if (layer1 < 32 || !f.read(reinterpret_cast<char *>(second), sizeof second) ||
+                std::memcmp(second + 1, "CD001", 5) != 0)
+                return why = "the disc's second layer (the movies) is missing: dump the whole dual-layer DVD", false;
+            if (le32(second + 80) < 1000000 || (layer1 - 16 + le32(second + 80)) * kSector > imageSize)
+                return why = "the file is incomplete (the disc's second layer is cut short)", false;
+        }
         std::vector<Entry> root;
         if (!readDir(f, imageSize, le32(pvd + 156 + 2), le32(pvd + 156 + 10), root))
             return why = "the disc's directory cannot be read", false;

@@ -33,7 +33,7 @@ must carry each licence text next to the exe.
 ## Compiler shipped in the release (`compiler\` folder)
 - **LLVM / Clang / LLD** 23.1.6 (`clang.exe`, `lld-link.exe`, clang's resource headers under `compiler\lib\clang\23\include`):
   official release from https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.6, unmodified, pinned by SHA-256
-  (Kessen II PC's `tools/fetch-llvm.py`; stage 1 here uses the same clang from the Crimson Skies PC release folder, nothing downloaded). Apache License 2.0 with LLVM Exceptions; the licence text is `compiler\LLVM-LICENSE.txt`.
+  (`tools/fetch-llvm.py`, from Kessen II PC). Apache License 2.0 with LLVM Exceptions; the licence text is `compiler\LLVM-LICENSE.txt`.
   On the first start the program uses it, with our recompiler (`compiler\ps2_recomp.exe`, `ps2_analyzer.exe`: PS2Recomp, GPL-3.0,
   see above; source at https://github.com/nacholuver1/PS2Recomp) and the function lists in `compiler\rows` (names and
   addresses, no game bytes), to build `game\code\k3_game.dll` from the player's own disc. The zip contains no game code.

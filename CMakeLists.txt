@@ -57,7 +57,7 @@ add_executable(kessen3
     app/perf_split.cpp app/fig_interp.cpp app/fig_helper.cpp app/fig_present.cpp app/fig_replay.cpp app/fig_engine2.cpp
     app/flip_counter.cpp app/timeline_log.cpp app/ee_sampler.cpp app/settings.cpp app/player.cpp app/win_platform.cpp
     app/frame_stats.cpp app/early_env.cpp app/game_code.cpp app/sysinfo.cpp app/cpu_check.cpp app/wide2d.cpp
-    app/disc_finder.cpp app/boot_elf.cpp app/async_log.cpp
+    app/disc_finder.cpp app/boot_elf.cpp app/first_start_build.cpp app/async_log.cpp
     app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp
     app/ai_movies.cpp app/ai_movies_play.cpp
     ${K3_RC})

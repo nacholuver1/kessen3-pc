@@ -1,12 +1,14 @@
-// Kessen III PC: entry point, stage 1 (first boot). Test-run path only: the disc image and the boot ELF are given
-// on the command line, the game code is game\code\k3_game.dll (built by tools/build_game_clang.py). No launcher,
-// updater or first-start build yet (docs/port-stage1.md lists what was left out).
+// Kessen III PC: entry point. A normal start needs only the player's disc image: it is found (or picked), the boot
+// program and drivers are copied out of it into game\disc, and in an unpacked release (compiler\ present) the game
+// code is built into game\code on the first start (app/first_start_build.cpp). A developer build uses the DLL made by
+// tools/build_game_clang.py. No launcher or updater yet (docs/port-stage1.md lists what was left out).
 // Adapted from Kessen I's and Kessen II's main.cpp.
 //
-//   kessen3 --iso <disc.iso> [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup]
+//   kessen3 [--iso <disc.iso>] [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup]
 //           [--probe LIST] [--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu (default pcsx2)] [--spu2 toolkit|pcsx2]
 //           [--input SCRIPT] [--record FILE] [--replay FILE] [--shots-dir DIR [--shot-every N]] [--selftest]
 //           [--<setting> VALUE]  (kSettingFlags below; this run only)
+//   kessen3 --build-game-code --iso <disc.iso>    builds game\code from the disc (release folders only), then exits
 //   kessen3 --make-hd-textures --iso <disc.iso>   makes the sharper textures (app/hd_textures.h), then exits; the game does not start
 //   kessen3 --make-ai-movies --iso <disc.iso>     the same for the sharper movies (app/ai_movies.h)
 //
@@ -18,6 +20,9 @@
 #include "ps2_runtime.h"
 
 #include "async_log.h"
+#include "boot_elf.h"
+#include "disc_finder.h"
+#include "first_start_build.h"
 #include "ee_sampler.h"
 #include "gs_pcsx2.h"
 #include "ai_movies.h"
@@ -55,6 +60,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <sstream>
@@ -69,7 +75,8 @@ namespace
     struct Options
     {
         std::filesystem::path iso;
-        std::filesystem::path elf = "game/disc/SLUS_211.19";
+        std::filesystem::path elf; // empty: <program folder>/game/disc, filled from the disc image
+        bool buildGameCode = false;
         int seconds = 0;
         bool idleSkip = true;
         bool hostCatchUp = true;
@@ -152,6 +159,8 @@ namespace
                 opt.hostCatchUp = false;
             else if (a == "--selftest")
                 opt.selfTest = true;
+            else if (a == "--build-game-code")
+                opt.buildGameCode = true;
             else if (a == "--make-ai-movies")
                 opt.makeAiMovies = true;
             else if (a == "--make-hd-textures")
@@ -238,9 +247,9 @@ namespace
             else
             {
                 std::cerr << "[kessen3] unknown argument " << a
-                          << "\nusage: kessen3 --iso <disc.iso> [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup] [--probe LIST] "
+                          << "\nusage: kessen3 [--iso <disc.iso>] [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup] [--probe LIST] "
                              "[--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu] [--spu2 toolkit|pcsx2] [--input SCRIPT] [--record FILE] [--replay FILE] "
-                             "[--shots-dir <folder> [--shot-every N]] [--selftest] | --make-hd-textures --iso <disc.iso> | --make-ai-movies --iso <disc.iso>\nsettings for this run:";
+                             "[--shots-dir <folder> [--shot-every N]] [--selftest] | --build-game-code --iso <disc.iso> | --make-hd-textures --iso <disc.iso> | --make-ai-movies --iso <disc.iso>\nsettings for this run:";
                 for (const char *f : kSettingFlags)
                     std::cerr << " " << f;
                 std::cerr << "\n(--wide-2d is not working yet on this game)\n";
@@ -308,12 +317,69 @@ static void dumpThreads(PS2Runtime &runtime)
     std::cout << o.str() << std::endl;
 }
 
+namespace
+{
+    std::string utf8Of(const std::filesystem::path &p)
+    {
+        const auto t = p.u8string();
+        return std::string(t.begin(), t.end());
+    }
+
+    // A start that cannot go on: said on stderr, kept in logs\start-error.txt, and in a message box for a player
+    // (who would otherwise see a window flash and nothing else).
+    int startFailed(const std::string &why, bool box, int code = 2)
+    {
+        std::cerr << "[kessen3] " << why << std::endl;
+        std::error_code ec;
+        std::filesystem::create_directories(kessen2::exeDir() / "logs", ec);
+        if (std::ofstream f(kessen2::exeDir() / "logs" / "start-error.txt", std::ios::trunc); f)
+            f << why << "\n";
+        if (box)
+            kessen2::showMessage("Kessen III PC could not start:\n\n" + why, true);
+        return code;
+    }
+
+    // The drivers the game loads from the disc; without any of them it stops at once with nothing on screen.
+    constexpr const char *kModules[] = {"SIO2MAN.IRX", "PADMAN.IRX", "MCMAN.IRX", "MCSERV.IRX", "CDVDSTM.IRX",
+                                        "LIBSD.IRX", "SDHD.IRX", "KOEISND.IRX"};
+
+    // The boot program, SYSTEM.CNF and the MODULES folder (the console's drivers, which the game loads at start) from
+    // the disc image into <program folder>\game\disc. Done at every start: they are a few small files, and a saved copy
+    // could be from another image or cut short.
+    bool prepareDiscFiles(const std::filesystem::path &iso, const std::filesystem::path &dest, std::string &error)
+    {
+        // The last start's drivers go first, so one that this image lacks is reported, not silently reused.
+        std::error_code ec;
+        for (const char *module : kModules)
+        {
+            std::filesystem::remove(dest.parent_path() / "MODULES" / module, ec);
+            if (ec)
+                return error = std::string("cannot replace game\\disc\\MODULES\\") + module + ": " + ec.message(), false;
+        }
+        std::string warning;
+        if (!kessen2::extractBootElf(iso, dest, error, warning))
+            return false;
+        std::cout << "[kessen3] boot program and drivers read from the disc image" << std::endl;
+        if (!warning.empty())
+            std::cout << "[kessen3] WARNING: " << warning << std::endl;
+        return true;
+    }
+}
+
 int main(int argc, char *argv[])
 {
     kessen2::asyncLogStart(); // before any output
     Options opt;
     if (!parseArgs(argc, argv, opt))
-        return 2;
+    {
+        // A player's shortcut with a mistyped option would otherwise just do nothing.
+        bool helper = false;
+        for (int i = 1; i < argc; ++i)
+            for (const char *h : {"--build-game-code", "--make-hd-textures", "--make-ai-movies", "--seconds", "--replay",
+                                  "--selftest", "--input"})
+                helper = helper || std::strcmp(argv[i], h) == 0;
+        return startFailed("the command line is not valid", !helper && kessen2::playerInstall());
+    }
     const auto u8 = [](const std::filesystem::path &p)
     {
         const auto t = p.u8string();
@@ -354,10 +420,96 @@ int main(int argc, char *argv[])
         std::_Exit(rc);
     }
 
-    if (opt.iso.empty() || !std::filesystem::is_regular_file(opt.iso, ec) || !std::filesystem::is_regular_file(opt.elf, ec))
+    const bool testRun = opt.seconds > 0 || opt.replay || opt.selfTest || kessen2::hasInputScript();
+    const bool playerMode = !testRun && !opt.buildGameCode;
+    // Where is the disc? As given, else (a normal start) the remembered path, beside the program, and last a file
+    // picker whose choice is checked and remembered.
+    if (opt.iso.empty() && playerMode)
     {
-        std::cerr << "[kessen3] need the disc image (" << u8(opt.iso) << ") and the boot ELF (" << u8(opt.elf) << ")\n";
-        return 2;
+        std::filesystem::path found;
+        std::string how, message;
+        std::vector<std::string> notes;
+        const bool ok = kessen2::findDisc(kessen2::readRememberedIso(), found, how, notes);
+        for (const std::string &n : notes)
+            std::cout << "[kessen3] " << n << std::endl;
+        if (ok)
+        {
+            opt.iso = found;
+            std::cout << "[kessen3] disc image (" << how << "): " << u8(found) << std::endl;
+        }
+        else if (kessen2::askForDisc(found, message))
+        {
+            opt.iso = found;
+            kessen2::Settings chosen = kessen2::loadSettings();
+            chosen.iso = u8(std::filesystem::absolute(found, ec));
+            const bool saved = kessen2::saveSettings(chosen);
+            std::cout << "[kessen3] disc image (chosen" << (saved ? ", remembered" : ", NOT remembered: kessen3.ini cannot be written")
+                      << "): " << u8(found) << std::endl;
+        }
+        else
+            return startFailed(message + " Put your US Kessen III disc image (.iso) beside kessen3.exe, or start it again "
+                                         "and choose it.",
+                               true);
+    }
+    if (opt.iso.empty() || !std::filesystem::is_regular_file(opt.iso, ec))
+        return startFailed("the disc image was not found: " + u8(opt.iso), playerMode,
+                           opt.buildGameCode ? kessen2::kBuildWrongDisc : 2);
+    opt.iso = std::filesystem::absolute(opt.iso, ec);
+    if (opt.buildGameCode)
+    {
+        // Checked even when the code is already built: the exit code must tell a wrong disc apart.
+        if (std::string why; !kessen2::checkUsDisc(opt.iso, why))
+            return startFailed("the disc image " + u8(opt.iso) + " cannot be used: " + why + ".", false,
+                               kessen2::kBuildWrongDisc);
+        if (!kessen2::playerInstall())
+        {
+            std::cout << "progress 1 This folder has no compiler\\: nothing to build" << std::endl;
+            return 0;
+        }
+        const int rc = kessen2::buildGameCodeConsole(opt.iso);
+        std::cout.flush();
+        return rc;
+    }
+    if (playerMode)
+    {
+        std::string why;
+        if (!kessen2::checkUsDisc(opt.iso, why))
+            return startFailed("the disc image " + u8(opt.iso) + " cannot be used: " + why + ".", true);
+    }
+    if (opt.elf.empty())
+    {
+        opt.elf = kessen2::exeDir() / "game" / "disc" / "SLUS_211.19";
+        std::string error;
+        if (!prepareDiscFiles(opt.iso, opt.elf, error))
+            return startFailed(error, playerMode);
+    }
+    if (!std::filesystem::is_regular_file(opt.elf, ec))
+        return startFailed("the boot program was not found: " + u8(opt.elf), playerMode);
+    // Without these the game stops at once with nothing on screen.
+    for (const char *module : kModules)
+        if (const auto size = std::filesystem::file_size(opt.elf.parent_path() / "MODULES" / module, ec); ec || size == 0)
+            return startFailed(std::string("the disc's driver file MODULES\\") + module + " is missing beside " +
+                                   u8(opt.elf) + ".",
+                               playerMode);
+    // Past the disc: a normal start writes its output to logs\kessen3.log (and closes its own console window).
+    if (playerMode && kessen2::playerInstall() && kessen2::winStdoutIsConsole())
+    {
+        std::filesystem::create_directories(kessen2::exeDir() / "logs", ec);
+        kessen2::winRedirectLog(kessen2::exeDir() / "logs" / "kessen3.log");
+    }
+    std::filesystem::remove(kessen2::exeDir() / "logs" / "start-error.txt", ec); // a stale reason would mislead
+    // First start (or a new version) of a release: build game\code from the disc.
+    if (std::string why; kessen2::playerInstall() && !kessen2::gameCodeCurrent(why))
+    {
+        std::cout << "[kessen3] building the game code: " << why << std::endl;
+        const int rc = testRun ? kessen2::buildGameCodeConsole(opt.iso) : kessen2::buildGameCodeWindow(opt.iso);
+        if (rc != kessen2::kBuildOk)
+        {
+            std::cerr << "[kessen3] " << kessen2::buildGameCodeMessage(rc) << std::endl;
+            std::cout.flush();
+            kessen2::asyncLogFinish();
+            return rc;
+        }
     }
     // Every K2_FIG_* switch (Kessen II's interpolated pictures) is cleared: its figure layout is another game's.
     for (char **e = _environ; e && *e;)
@@ -373,7 +525,6 @@ int main(int argc, char *argv[])
         ++e;
     }
 
-    const bool testRun = opt.seconds > 0 || opt.replay || opt.selfTest || kessen2::hasInputScript();
     kessen2::Settings s = kessen2::loadSettings(!testRun, opt.overrides);
     // Kessen II features keyed to its game addresses or textures stay off, whatever the file says.
     s.buttonIcons = s.menuFont = s.battleHud = "original";
@@ -431,10 +582,7 @@ int main(int argc, char *argv[])
         {
             std::string gameCodeError;
             if (!kessen2::loadGameCode(gameCodeError))
-            {
-                std::cerr << "[kessen3] " << gameCodeError << std::endl;
-                return 1;
-            }
+                return startFailed(gameCodeError, playerMode, 1);
         }
         PS2Runtime runtime;
         struct JoinOnExit

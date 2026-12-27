@@ -1026,3 +1026,40 @@ Runs 89 (A, hd on) and 90 (B, hd off): run-auto.ps1 -Seconds 600, drive.sh, same
   Not done: overlapping the steps (change 2). Codex skipped: tool settings only, <150 lines.
   Fable APPROVED the local commit and push to the private origin (08:15). Not yet checked in game (drawn share of the
   remade movies unverified until the next approved run). Codex skip reason: above.
+
+## Release plan (written 12-26 evening; goal: public release before 2027-01-01)
+Proposed scope: early version (beta), known issues listed. Scope and publishing are the user's call (not yet confirmed).
+- 12-27: user: play session with a real controller (input record on, kept with its starting card), sound by ear,
+  widescreen eye check, AI movies. Me: port Kessen II's first-start setup (app/disc_finder, first_start_build,
+  tools/fetch-llvm, build_game_clang, iso_extract, package-release), which covers disc extraction and the game-code build.
+- 12-28: fix what play found; message instead of the silent quit; licence texts for bundled DLLs and ffmpeg.exe (check
+  its build's licence); README for players; player log header block; update check; recomplauncher.json.
+- 12-29: Codex loop; content check over history and binaries; VirusTotal; clean-folder first start as a player; user tests
+  that zip on this PC.
+- 12-30: SECURITY.md, CONTRIBUTING.md, issue form, releases page layout; user flips visibility (game repo AND the
+  ps2recomp fork: GPL source); then ask: branch protection, private vulnerability reporting, funding file, launcher
+  listings (Quiver, RecompLauncher, recomp.fyi, Recompendium). 12-31: spare.
+- Open before public: jump-table TOML public/private; map-screen stop fix unvalidated; grey ground patch; a battle never
+  won in testing (duel, next battle untested).
+- DECIDED (user, 12-26 evening): release as a beta with known issues listed, unless their own play session turns up too many problems.
+
+## AUTO MODE: from Sat 2026-12-26 ~19:40 until Sun 2026-12-27 07:00 EST (user, in chat)
+Task of this session: first-start setup (release plan, 12-27 item). Do not stop or replace the running movie conversion.
+- 12-26 ~20:00 Ported: app/first_start_build.* (one resident set, k3_game.dll only; no audit DLL for players), player start in
+  main.cpp (find/pick disc, extract ELF + MODULES to game/disc, messages instead of a silent quit, log in logs/), dual-layer
+  image check, tools/package-release.py (replaces package.py), analysis/rows (function names and addresses),
+  docs/README-release.md. Built in out/kessen3-player. PASS CRITERIA before testing: (a) the player build in a clean folder
+  completes; (b) its generated C++ equals generated/ and its k3_game.dll equals a developer build with the pinned clang;
+  (c) then, with Fable's approval, one launch from the unzipped package with only the disc reaches the title screen.
+- 12-26 ~23:25 (a) PASS: unzipped test package in D:\k3-work\player1, --build-game-code from the disc, 592 s, 15 jobs.
+  (b) PASS: all 63,313 generated .cpp files equal generated/ byte for byte, and the player's k3_game.dll equals the developer
+  build with the pinned clang (SHA-256 3593894f...de86dd02). generated/ had 21 files left from 12-21 that the recompiler
+  no longer writes (not in register_functions.cpp); moved to work/stale-generated-1221. Note: out/clang-game was built with
+  them, so the next developer exe build may ask for the game code to be rebuilt.
+  Codex review: 8 rounds, final "No issues" (rejected: std::stoul on a bad PS2X_WATCH value in main.cpp, older code,
+  developer-only variable; follow-up).
+- 12-26 ~23:25 Fable (user's stand-in): local commit + push to the private repo APPROVED (content check must pass, include
+  tools/fetch-llvm.py, confirm the repo is private, no force). ONE game launch APPROVED from the exact release zip in a new
+  folder on D: (record its SHA-256), low priority/half cores, hands-off message first, pass = title screenshot + clean log,
+  close only our own process, check the conversion still runs; no retry without asking.
+  Held for the user: whether analysis/rows (function names/addresses) may be public at release.

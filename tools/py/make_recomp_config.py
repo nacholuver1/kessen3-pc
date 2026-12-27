@@ -79,6 +79,30 @@ def take_opt(args, name, many=False):
     return vals if many else (vals[-1] if vals else None)
 
 
+def jump_table_section(jt_files):
+    """The config's [jump_tables] section made from tools/py/find_jumptables.py's files (also written into a release
+    as compiler/rows/jumptables.txt, so the player's build splices in the same text). Returns (text, table count)."""
+    tables = {}
+    for jf in jt_files:
+        with open(jf, 'rb') as f:
+            loaded = tomllib.load(f)
+        for tb in loaded['jump_tables']['table']:
+            a = int(tb['address'], 16)
+            assert a not in tables, f'jump table {a:#x} declared twice (in {jf})'
+            tables[a] = [(e['index'], int(e['target'], 16)) for e in tb['entries']]
+    spans = sorted((a, a + 4 * len(v)) for a, v in tables.items())
+    for (a0, a1), (b0, b1) in zip(spans, spans[1:]):
+        assert a1 <= b0, f'jump tables overlap: {a0:#x} and {b0:#x}'
+    parts = ['[jump_tables]\n# tools/py/find_jumptables.py\n']
+    for a in sorted(tables):
+        assert [i for i, _ in tables[a]] == list(range(len(tables[a]))), f'table {a:#x}: indices not 0..N-1'
+        assert not any(t & 3 for _, t in tables[a]), f'table {a:#x}: unaligned target'
+        parts.append(f'[[jump_tables.table]]\naddress = "0x{a:08X}"\nbase_register = 0\nentries = [\n')
+        parts += [f'  {{ index = {i}, target = "0x{tg:08X}" }},\n' for i, tg in tables[a]]
+        parts.append(']\n')
+    return ''.join(parts), len(tables)
+
+
 def main():
     args = sys.argv[1:]
     prefix = take_opt(args, '--prefix') or 'k3'
@@ -119,24 +143,8 @@ def main():
     # Jump tables: ours replace the analyzer's. Tables must not overlap.
     njt = 0
     if jt_files:
-        tables = {}
-        for jf in jt_files:
-            for tb in tomllib.load(open(jf, 'rb'))['jump_tables']['table']:
-                a = int(tb['address'], 16)
-                assert a not in tables, f'jump table {a:#x} declared twice (in {jf})'
-                tables[a] = [(e['index'], int(e['target'], 16)) for e in tb['entries']]
-        spans = sorted((a, a + 4 * len(v)) for a, v in tables.items())
-        for (a0, a1), (b0, b1) in zip(spans, spans[1:]):
-            assert a1 <= b0, f'jump tables overlap: {a0:#x} and {b0:#x}'
-        parts = ['[jump_tables]\n# tools/py/find_jumptables.py\n']
-        for a in sorted(tables):
-            assert [i for i, _ in tables[a]] == list(range(len(tables[a]))), f'table {a:#x}: indices not 0..N-1'
-            assert not any(t & 3 for _, t in tables[a]), f'table {a:#x}: unaligned target'
-            parts.append(f'[[jump_tables.table]]\naddress = "0x{a:08X}"\nbase_register = 0\nentries = [\n')
-            parts += [f'  {{ index = {i}, target = "0x{tg:08X}" }},\n' for i, tg in tables[a]]
-            parts.append(']\n')
-        t = sub_once(r'^\[jump_tables\].*?(?=^\[patches\])', ''.join(parts) + '\n', t, 'jump tables')
-        njt = len(tables)
+        section, njt = jump_table_section(jt_files)
+        t = sub_once(r'^\[jump_tables\].*?(?=^\[patches\])', lambda m: section + '\n', t, 'jump tables')
 
     def addr_of(entry):          # "name@0x00114C80" or "@0x114c80" -> 0x114C80; plain names -> None
         return int(entry.rsplit('@', 1)[1], 16) if '@' in entry else None
