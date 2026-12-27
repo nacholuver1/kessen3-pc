@@ -1063,3 +1063,16 @@ Task of this session: first-start setup (release plan, 12-27 item). Do not stop 
   folder on D: (record its SHA-256), low priority/half cores, hands-off message first, pass = title screenshot + clean log,
   close only our own process, check the conversion still runs; no retry without asking.
   Held for the user: whether analysis/rows (function names/addresses) may be public at release.
+- 12-26 23:25 launch 1 (release zip SHA-256 41D6592597E58E9D5A41482F8639463F13F4EF107D2A24D05772EF0A51C8FEE3, clean folder
+  D:\k3-work\launch1): first-start path ran (disc read, game code built in 527 s, byte-identical to the developer build),
+  game ran 358 s at 59.88 VBlank/s streaming movie data, closed normally. Title NOT verified: --shot-every is in seconds and
+  600 gave one black frame. The movie conversion had finished by itself at 22:58 (149 of 149).
+- 12-26 ~23:50 Fable: ONE second launch APPROVED, same folder, no input, shots every 15 s, up to 10 min, close early if the
+  title is seen or the first shot is black. Criterion not relaxed; no third launch tonight without asking; if the title is
+  not reached, queue a one-minute eye test for the user. Launch 1 covers the first-start path, launch 2 the picture.
+- 12-26 ~23:55 launch 2 (same release folder, no input, shots every 15 s): intro plays with a correct picture, title screen
+  "PRESS START BUTTON" reached (and again in each attract cycle); 357 s at 59.99 VBlank/s; closed by us. (c) PASS.
+  RESULT: the 12-27 release-plan item (player install from the disc) is DONE. Sound and controls were not judged.
+  Follow-ups (not in this task): licence texts for the bundled DLLs/ffmpeg in the package; recomplauncher.json build step;
+  player log header and update check (12-28 items); std::stoul on a bad PS2X_WATCH; decide before publishing whether
+  analysis/rows and the jump tables may be public; test folders in D:\k3-work can be removed when no longer wanted.
