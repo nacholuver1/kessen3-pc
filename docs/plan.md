@@ -1039,7 +1039,7 @@ Proposed scope: early version (beta), known issues listed. Scope and publishing 
 - 12-30: SECURITY.md, CONTRIBUTING.md, issue form, releases page layout; user flips visibility (game repo AND the
   ps2recomp fork: GPL source); then ask: branch protection, private vulnerability reporting, funding file, launcher
   listings (Quiver, RecompLauncher, recomp.fyi, Recompendium). 12-31: spare.
-- Open before public: jump-table TOML public/private; map-screen stop fix unvalidated; grey ground patch; a battle never
+- Open before public: map-screen stop fix unvalidated; grey ground patch; a battle never
   won in testing (duel, next battle untested).
 - DECIDED (user, 12-26 evening): release as a beta with known issues listed, unless their own play session turns up too many problems.
 
@@ -1076,3 +1076,6 @@ Task of this session: first-start setup (release plan, 12-27 item). Do not stop 
   Follow-ups (not in this task): licence texts for the bundled DLLs/ffmpeg in the package; recomplauncher.json build step;
   player log header and update check (12-28 items); std::stoul on a bad PS2X_WATCH; decide before publishing whether
   analysis/rows and the jump tables may be public; test folders in D:\k3-work can be removed when no longer wanted.
+
+- DECIDED (user, 12-27 ~03:00): "Function list and jump table should be ok to publish" (analysis/rows and
+  analysis/k3_jumptables*.toml). Closes that question in the entries above. Not an instruction to publish or make a repo public.
