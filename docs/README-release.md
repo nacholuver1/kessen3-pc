@@ -29,4 +29,4 @@ A message says why. `logs\start-error.txt` keeps the same text.
 
 ## Credits and licence
 
-GPL-3.0; see `LICENSE` and `THIRD_PARTY_NOTICES.md`. Developed with Claude (Anthropic) as a coding assistant.
+GPL-3.0; see `LICENSE` and `THIRD_PARTY_NOTICES.md`. The licence texts of the bundled components are in `licenses\`. Developed with Claude (Anthropic) as a coding assistant.

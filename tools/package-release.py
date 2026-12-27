@@ -7,7 +7,7 @@ Ships only: kessen3.exe, the runtime DLLs, ffmpeg.exe (LGPL build, for --make-ai
 compiler/ (what the player's PC needs to build the game code from their disc: our recompiler and analyzer, clang and
 lld-link with LLVM's licence, clang's resource headers, the runtime include tree, the guest sources, the committed
 function rows, jump tables and overrides, and manifest.txt with every compiler/ file's SHA-256), recomplauncher.json,
-LICENSE, THIRD_PARTY_NOTICES.md, README.md (docs/README-release.md). Never: game code (k3_game.dll, k3_audit.dll),
+LICENSE, THIRD_PARTY_NOTICES.md, licenses/ (every bundled component's licence text), README.md (docs/README-release.md). Never: game code (k3_game.dll, k3_audit.dll),
 anything under game/, settings, saves, logs, movies, textures, dev exes, .lib/.pdb files.
 The version comes from CMakeLists.txt (project VERSION).
 --no-reference (test only) skips the developer reference DLL: the zip is named ...-test.zip and has no
@@ -56,14 +56,25 @@ if re.search(r"^CMAKE_BUILD_TYPE:[A-Z]+=.+$", cache.read_text(errors="replace"),
 
 files = [(rel / "kessen3.exe", "kessen3.exe"), (rel / "ffmpeg.exe", "ffmpeg.exe")]
 # Explicit inventory: the DLLs the build copied next to the exe (no links), and shader sources only under resources/.
-ALLOWED_DLLS = set("""Iex-3_3 IlmThread-3_3 Imath-3_1 OpenEXR-3_3 OpenEXRCore-3_3 OpenEXRUtil-3_3 SDL2 avcodec-61 avdevice-61
-avfilter-10 avformat-61 avutil-59 brotlicommon brotlidec brotlienc dxcompiler freetype harfbuzz jpeg62 jxl jxl_cms
-jxl_threads libpng16 libsharpyuv libwebp libwebpdecoder libwebpdemux libwebpmux shaderc_shared swresample-5
-swscale-8 z zlib1 zstd""".split())
+# Each DLL and the licenses/<folder>s that must ship with it (what is inside it too).
+_FFMPEG = "ffmpeg libass fribidi libvpx"
+DLL_LICENCES = {
+    **dict.fromkeys("Iex-3_3 IlmThread-3_3 OpenEXR-3_3 OpenEXRCore-3_3 OpenEXRUtil-3_3".split(), "openexr"),
+    "Imath-3_1": "imath", "SDL2": "sdl2", "freetype": "freetype", "harfbuzz": "harfbuzz", "jpeg62": "libjpeg-turbo",
+    **dict.fromkeys("avcodec-61 avdevice-61 avfilter-10 avformat-61 avutil-59 swresample-5 swscale-8".split(), _FFMPEG),
+    **dict.fromkeys("brotlicommon brotlidec brotlienc".split(), "brotli"),
+    **dict.fromkeys("jxl jxl_threads".split(), "libjxl highway"), "jxl_cms": "libjxl highway skcms",
+    **dict.fromkeys("libsharpyuv libwebp libwebpdecoder libwebpdemux libwebpmux".split(), "libwebp"),
+    "libpng16": "libpng", "z": "zlib", "zlib1": "zlib", "zstd": "zstd", "dxcompiler": "dxc",
+    "shaderc_shared": "shaderc glslang spirv-tools spirv-headers",
+}
+# Built into kessen3.exe or into compiler/ps2_recomp.exe and ps2_analyzer.exe.
+STATIC_LICENCES = """raylib imgui rlimgui xxhash cpuinfo d3d12memalloc fast_float fmt lzma simpleini vulkan-headers winwil
+xbyak smaa elfio toml11 libdwarf rabbitizer nlohmann-json""".split()
 RUNTIME_DLLS = sorted(p for p in rel.glob("*.dll") if not p.is_symlink())
-unknown = [p.name for p in RUNTIME_DLLS if p.stem not in ALLOWED_DLLS]
+unknown = [p.name for p in RUNTIME_DLLS if p.stem not in DLL_LICENCES]
 if unknown:
-    sys.exit(f"DLLs next to the exe that are not on the allowlist (add them here after checking their licence): {unknown}")
+    sys.exit(f"DLLs next to the exe that have no licence entry (add them to DLL_LICENCES and licenses/): {unknown}")
 SHADER_EXT = {".h", ".fx", ".hlsl", ".glsl", ".txt", ".json", ".ini"}
 files += [(p, p.name) for p in RUNTIME_DLLS]
 # Microsoft's shader compiler (Windows SDK redistributable) beside the exe: under Proton/Wine (Steam Deck, Linux) the
@@ -84,6 +95,13 @@ for p in sorted((rel / "resources").rglob("*")):
 for name in ("recomplauncher.json", "LICENSE", "THIRD_PARTY_NOTICES.md"):
     files.append((root / name, name))
 files.append((root / "docs" / "README-release.md", "README.md"))
+_needed = set(STATIC_LICENCES).union(*(DLL_LICENCES[p.stem].split() for p in RUNTIME_DLLS))
+_absent = sorted(c for c in _needed if not any((root / "licenses" / c).glob("*")))
+if _absent:
+    sys.exit(f"no licence text in licenses/ for: {_absent}")
+files.append((root / "licenses" / "README.md", "licenses/README.md"))
+for _c in sorted(p for p in (root / "licenses").iterdir() if p.is_dir()):
+    files += [(p, f"licenses/{_c.name}/{p.name}") for p in sorted(_c.iterdir()) if p.is_file() and not p.is_symlink()]
 
 
 def tree(src, dest, suffixes=None):

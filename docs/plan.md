@@ -1079,3 +1079,9 @@ Task of this session: first-start setup (release plan, 12-27 item). Do not stop 
 
 - DECIDED (user, 12-27 ~03:00): "Function list and jump table should be ok to publish" (analysis/rows and
   analysis/k3_jumptables*.toml). Closes that question in the entries above. Not an instruction to publish or make a repo public.
+- 12-27 ~03:10 Licence notices done: licenses/ (every bundled component's text; sources and SHA-256 in licenses/README.md),
+  tools/package-release.py ships it and refuses a DLL without a licence entry. Fable APPROVED the text downloads (official
+  repos, resolved to commits) and local commit + push to the private repo; conditions: FFmpeg build confirmed LGPL (no
+  --enable-gpl/nonfree), all notice/patent files taken, texts only, push only after content check + private-repo check.
+  Publishing stays held for the user. Before publishing: consider hosting a copy of the FFmpeg build's sources (with
+  FriBidi, LGPL) beside the release instead of only linking upstream.

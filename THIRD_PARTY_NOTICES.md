@@ -1,13 +1,8 @@
 # Third-party notices
 
-DRAFT (stage 1, 2026-12-21): copied from Kessen I PC's notices (written from `external/*/VENDORED.txt` and the Kessen II PC notices,
-which carry the same components) and edited for Kessen III PC. The platform layer (`app/`, kzgs, PCSX2 files) comes from Kessen II PC
-(GPL-3.0); the single-ELF build glue (CMake shape, game DLL) from Kessen I PC (GPL-3.0). Before a release, check each licence file in the actual build (see CLAUDE.md).
-
-Checked 2026-12-21 against the tree: licence files are present for PS2Recomp, kzgs/kzvu/kzspu2 (GPL-3.0), PCSX2 (`COPYING.GPLv3`),
-raylib, Dear ImGui and rlImGui (`external/_deps`). Still to do before a release: the xxHash licence file was not found in the tree,
-`external/ffmpeg/licenses` holds only SDL2 (ship the FFmpeg LGPL-2.1 text and the build's source offer), and the release folder
-must carry each licence text next to the exe.
+The licence text of every bundled component is in the `licenses` folder (`licenses/README.md` lists which file of the
+release each belongs to and where the text came from). The platform layer (`app/`, kzgs, PCSX2 files) comes from Kessen II PC
+(GPL-3.0); the single-ELF build glue (CMake shape, game DLL) from Kessen I PC (GPL-3.0).
 
 ## PS2Recomp
 - Source: https://github.com/ran-j/PS2Recomp (fork: https://github.com/nacholuver1/PS2Recomp)
@@ -24,11 +19,20 @@ must carry each licence text next to the exe.
   reason this project is GPL-3.0.
 - **SMAA** (inside kzgs), by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez: MIT.
 - PCSX2's bundled third-party code and its Windows dependency bundle (fmt, fast_float, imgui, xbyak, zstd, libpng, zlib,
-  libwebp, libjpeg-turbo, DXC, shaderc, ...): each under its own licence; a release must ship each licence text.
+  libwebp, libjpeg-turbo, DXC, shaderc, ...): each under its own licence (texts in `licenses`).
 
 ## Runtime libraries in the build
 - **raylib** (zlib licence), **Dear ImGui** (MIT), **rlImGui** (zlib), **xxHash** (BSD-2-Clause).
-- **FFmpeg**: LGPL shared build (System233/ffmpeg-msvc-prebuilt), LGPL-2.1-or-later, https://ffmpeg.org. `ffmpeg.exe` from the same build makes the sharper movies.
+- **FFmpeg**: LGPL shared build (System233/ffmpeg-msvc-prebuilt, configured without --enable-gpl or --enable-nonfree),
+  LGPL-2.1-or-later, https://ffmpeg.org. `ffmpeg.exe` from the same build makes the sharper movies. Built into it:
+  **libass** (ISC), **FriBidi** (LGPL-2.1-or-later), **libvpx** (BSD-3-Clause).
+- **DLLs beside the program:** OpenEXR and Imath (BSD-3-Clause), libjxl with Highway and skcms (BSD-3-Clause),
+  libwebp (BSD-3-Clause), Brotli (MIT), FreeType (FreeType License), HarfBuzz (Old MIT), SDL2 (zlib), zlib (zlib), libpng
+  (PNG Reference Library License), libjpeg-turbo (IJG and BSD-3-Clause), Zstandard (BSD), DirectX Shader Compiler
+  (University of Illinois/NCSA), shaderc (Apache-2.0) with glslang and SPIRV-Tools/Headers, and Microsoft's
+  `d3dcompiler_47.dll` (Windows SDK redistributable).
+- **The recompiler and analyzer** also contain ELFIO, toml11, {fmt}, nlohmann/json and rabbitizer (MIT) and libdwarf
+  (LGPL-2.1).
 
 ## Compiler shipped in the release (`compiler\` folder)
 - **LLVM / Clang / LLD** 23.1.6 (`clang.exe`, `lld-link.exe`, clang's resource headers under `compiler\lib\clang\23\include`):
