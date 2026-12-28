@@ -121,6 +121,6 @@ target_link_libraries(kessen3 PRIVATE kzspu2 ps2_iop)
 ps2x_stage_ffmpeg_runtime_dlls(kessen3)
 # ffmpeg.exe (the same LGPL build) makes the sharper movies (app/ai_movies.cpp).
 add_custom_command(TARGET kessen3 POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_SOURCE_DIR}/external/ffmpeg/bin/ffmpeg.exe" "$<TARGET_FILE_DIR:kessen3>/ffmpeg.exe"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PS2X_FFMPEG_BIN_DIR}/ffmpeg.exe" "$<TARGET_FILE_DIR:kessen3>/ffmpeg.exe"
     COMMENT "Staging ffmpeg.exe" VERBATIM)
 target_link_libraries(kessen3 PRIVATE ffmpeg)
