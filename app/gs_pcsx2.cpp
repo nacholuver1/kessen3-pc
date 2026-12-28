@@ -21,6 +21,7 @@
 #include "wide2d.h"
 #include "fig_present.h"
 #include "flip_counter.h"
+#include "fig_frame_group.h"
 #include "timeline_log.h"
 #include "vu1_microvu.h"
 
@@ -74,6 +75,7 @@ namespace kessen2
         std::atomic<uint64_t> g_pathPackets[4]{};
         std::atomic<uint64_t> g_pathQwords[4]{};
         std::atomic<uint64_t> g_vsyncs{0};
+        std::atomic<uint64_t> g_newPictures{0}; // vsyncs that showed the other display buffer (FBP 0 / 140)
         std::atomic<uint64_t> g_presented{0};
         std::atomic<uint64_t> g_skippedBusy{0};
         std::atomic<uint64_t> g_presentedSeq{0};
@@ -363,6 +365,16 @@ namespace kessen2
                 std::memcpy(&f1, g_privRegs + 0x070, 8);
                 std::memcpy(&f2, g_privRegs + 0x090, 8);
                 tlog::add('V', static_cast<uint32_t>(pm & 0xFFu), static_cast<uint32_t>(g_vsyncs.load(std::memory_order_relaxed)), f1, f2);
+            }
+            {
+                // For game_fps in the [perf:ee] line: before the early returns, so every vsync is seen.
+                static figgroup::FlipTracker pictures; // game thread only
+                uint64_t pm, f1, f2;
+                std::memcpy(&pm, g_privRegs + 0x000, 8);
+                std::memcpy(&f1, g_privRegs + 0x070, 8);
+                std::memcpy(&f2, g_privRegs + 0x090, 8);
+                if (pictures.onVsync(pm, f1, f2))
+                    g_newPictures.fetch_add(1u, std::memory_order_relaxed);
             }
             if (flipcount::enabled()) // before the early returns: every vsync is counted
             {
@@ -920,6 +932,11 @@ namespace kessen2
         if (g_trace)
             std::fclose(g_trace);
         g_trace = nullptr;
+    }
+
+    uint64_t gsNewPictures()
+    {
+        return g_newPictures.load(std::memory_order_relaxed);
     }
 
     void gsPerfCounters(uint64_t packets[4], uint64_t hostNs[4])

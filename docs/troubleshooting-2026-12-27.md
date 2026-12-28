@@ -355,3 +355,46 @@ audit does, because the recompiled copy is wrong for these inputs too. The captu
 
 **Open.** A live check after the fix (one F9 in the "Celebrate!" scene, the user's eye), and 4:3 seen live. The
 scripts are in `work/fog/` (`pred.py` prediction test, `vusim.cpp` VU1 re-run, `patchtrace.py` what-if).
+
+## Update, 12-27 afternoon (desk work only, nothing launched)
+
+**Fault 2, riders (cause found, fix built, not validated).**
+- Measured: the recompiler's `CVT.W.S` rounded to nearest (`FPU_CVT_W_S` = `nearbyintf`); PCSX2 `FPU.cpp` `CVT_W`
+  truncates and saturates. The fix is in the fork's `ps2_runtime_macros.h` (an ABI header: full game-code rebuild done)
+  with test `CvtW_truncates_and_saturates`, which fails on the old macro and passes on the new one. Only `CVT.W.S` is
+  used by the generated code of the convert-to-integer family.
+- Measured, from 11 old-build captures (110 soldier records each): the stored visible bit matches the game's rule
+  computed on rounded cells in 1,210 of 1,210 records, and on truncated cells in 1,194. All 16 differences are records
+  where the two rules disagree, and in each the soldier is stored hidden. Only 4 distinct soldiers are involved (three in
+  one standing unit seen in 6 captures, one in a seventh), so the independent evidence is small.
+- Measured: in captures 1798387438, 1798388911 and 1798388946 those three soldiers are on screen and their meshes are
+  not sent (17 of 20 drawn).
+- Measured: the visibility grid is laid on truncated cells (4 captures: no near on-screen cell unflagged under truncated
+  cells, 1 or 2 unflagged under rounded). The check is coarse (one ground height, a screen margin).
+- Inferred: popping on the march is this rounding. Still needed: a new-build capture during a march (stored bit equals
+  the truncated rule for every soldier, pass criteria below) and the user's eye.
+- Changes to the sections above: H2a to H2d are not needed to explain these captures; none of them is excluded as a
+  second cause.
+
+**Fault 3, blank Yes/No, icons, map marker.** Not reproduced on the new build (3 unattended runs: 3x only, sharper
+textures only, all extras; on course by the movie-stream sequence and matching pages). No old-build control run yet, so
+"not reproduced", not "fixed". Cause not established.
+
+**Fault 5, thin lines.** Patch `tools/patches/pcsx2-z-sprite-seams.patch` (texel-exact paletted sprites sample nearest
+above 1x; not with forced bilinear filtering or on mip layers, added after review, in the 12-27 16:29 build). Offline replay at 3x: in 7 panel captures the strongest line goes from 18-112 grey levels to at most 9;
+10 of the 25 captures are pixel-identical. Side effect, measured: on a result screen and the system-box screen 10-18%
+of pixels change (background art and HUD edges now sample nearest), 2-4% in battle panel captures. Unattended all-extras run: no lines on the system-data box or tutorial panel.
+The 3x-only and textures-only runs cannot show lines: their screenshots are 640x448. Red-letter ticks remain.
+
+**Fault 6, movie line.** Fix in the guest MPEG decode and the AI-movie copy. The AI-movie path now places 640x336 movies
+at row 64 (checked offline against two screenshots: best fit at row 64, error rising away from it). The user saw no line
+in one viewing.
+
+**Instrument I2.** `game_fps` in the 5-second line now counts refreshes at which the displayed buffer changed: 28-30 in
+every window of the three runs (30 is the designed rate here). It cannot tell even from uneven pacing.
+
+**Still not done:** I1 (capture with graphics memory), control launches, the validation play.
+
+**FPU compares, 16:30 (preventive; no seen fault tied to it).** C.EQ / C.LT / C.LE now read the PS2's largest numbers
+and denormals as PCSX2 does; unit test failed before, passes after (573 of 573), Codex "No issues", clean full rebuild,
+play copy refreshed. Not run in the game. The three earlier unattended runs are one build behind.

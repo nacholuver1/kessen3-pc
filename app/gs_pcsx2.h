@@ -49,4 +49,7 @@ namespace kessen2
 
     // PS2X_PERF_LOG: packets handed to kzgs and host nanoseconds spent doing so, by PATH (1-3).
     void gsPerfCounters(uint64_t packets[4], uint64_t hostNs[4]);
+
+    // New game pictures shown so far: VBlanks at which the displayed buffer changed (the game_fps log field).
+    uint64_t gsNewPictures();
 }

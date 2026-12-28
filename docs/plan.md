@@ -1087,3 +1087,163 @@ Task of this session: first-start setup (release plan, 12-27 item). Do not stop 
   FriBidi, LGPL) beside the release instead of only linking upstream.
 
 - 12-27: licence texts completed (user asked, approved the downloads in chat): notices for parts built into the programs, the FFmpeg bundle and clang/lld added to `licenses/`; a real (non-test) throwaway zip builds with all 72 files. libdeflate 1.22 is inferred from vcpkg on the bundle build date (2024-12-05).
+
+## 12-27 (afternoon, desk work; nothing launched, nothing committed)
+
+Planner's pass (work/next-steps-fable.md, local). Cause and fix records: `docs/agents/symptoms.md` (riders, thin lines,
+movie line, blank choices) and the afternoon update in `docs/troubleshooting-2026-12-27.md`. Uncommitted: fork
+`ps2_runtime_macros.h` (CVT.W.S), `MPEG.cpp` (last movie row), test; app movie row and placement, `game_fps` meter,
+seams patch, one unused include removed.
+
+**The three unattended runs of the new build (replay of the 11:26 recording, card restored after each).**
+On course: the movie-stream start sequence is identical in all three and in the recording (4 starts), the replay
+finished, and the title, load prompt, tutorial prompt and tutorial page show the recorded text. The formation at the
+190 s shot differs from the 11:29 screenshot (real-time battle drift, or the corrected arithmetic).
+
+| Read-out | 3x only (`res3`) | textures only (`hdtex`) | all extras (`all`) |
+|---|---|---|---|
+| "Yes"/"No" at the tutorial prompt | shown (shot 42) | shown (shot 42) | shown (shot 42) |
+| Stick and direction-button icons | pictures (shot 46) | pictures (shot 46) | pictures (shot 46) |
+| Map triangle | present (shot 63) | present (shot 63) | present (shot 63) |
+| Lines on system-data box / tutorial panel | cannot be seen (640x448 shots) | cannot be seen (640x448 shots) | none (shots 7, 46) |
+| Riders, by eye only, stills 3 s apart | no gap seen | no gap seen | no gap seen |
+| `game_fps` median / lowest window (42 windows) | 29.9 / 28.2 | 29.9 / 28.2 | 29.9 / 28.2 |
+| `guest_vps` median / lowest | 60.0 / 59.8 | 60.0 / 59.8 | 60.0 / 59.8 |
+| Sound under-runs | 0 | 0 | 0 |
+| `max_late_ms` median / highest | 2.8 / 13.3 | 2.8 / 11.1 | 2.8 / 9.5 |
+
+AI movies, `all` run: drawn/presented, missed with no frame + over the limit: 2312961 277/283 (1+5); 2314474 287/301
+(1+13); 2329987 3664/3687 (6+17); 2393605 78/85 (1+6). Earlier old-build sessions: 11:23 (skipped early) 310/311 (1+0),
+153/167 (1+13), 3281/3282 (1+0); 10:54 (played through) 303/305, 4942/4946, 10985/10988, 6490/6504, all with 0 over the
+limit. The over-limit misses in three movies are new against those; the runs skip at other moments, so this is not a
+like-for-like comparison. Cause not determined; do not call the movie change harmless yet.
+
+**Pass criteria, fixed now (before any run).**
+Ask A (unattended, about 10 min, at most these three, no retry without asking): (1) old build, all extras, the 11:26
+recording; (2) new build, no extras, same recording; (3) `--selftest` of the new build (developer folder, which has the
+current audit DLL).
+- A run counts only if on course (same movie-stream sequence and page text as the recording); otherwise void.
+- Run 1, expected if today's build fixed fault 3: blank Yes/No boxes, grey icons, no map triangle, lines on the panels.
+  If run 1 is clean too, the replay cannot show fault 3: status stays "not reproduced" and the user's eye on the
+  "extras on" shortcut decides.
+- Run 2: Yes/No, icons, triangle right, no lines; `game_fps` 29-31 in every 5 s window after the first two; `guest_vps`
+  59-60; no sound under-runs after the first window. Note: screenshots at 1x are 640x448 and cannot show fine lines.
+- Self-test: passes, and the audit's mismatch list is not longer than before today (6 known cases).
+
+Ask B (the user's validation play, new build, default settings): new game, first battle, F9 twice while the own unit
+marches and watch for riders popping; win; F9 in the "Celebrate!" scene; save; quit; start again, load that save, begin
+mission 2 for a few minutes.
+- Fog: under 1% of fogged vertices with fog value 0 in the "Celebrate!" capture (old build 17.6% and 36.3%) and under 1%
+  in a battle capture; figures textured to the user's eye.
+- Riders: in each march capture the stored visible bit equals the truncated-cell rule for every soldier, with at least 10
+  soldiers in one capture for whom the two rules differ (fewer: that capture says nothing); no popping seen by the user
+  over the march.
+- Save: loads, mission 2 starts.
+This is also the first play of the first mission on the corrected float-to-integer arithmetic: anything odd counts.
+
+**Codex loop on the uncommitted changes (work/codex/r2, r3; round 1 was work/codex-1227b.md).**
+- Round 1: read the display registers once in `onVsync` instead of four blocks. REJECTED for the beta: diagnostic reads
+  of 24 bytes per refresh; folding them touches the VU1 and timeline paths of a binary already run. Round 2 did not
+  press it.
+- Round 2, 1: the seams test compared base-level UVs on mip layers. ACCEPTED (`m_lod.x == 0`).
+- Round 2, 2: the patch overrode forced bilinear filtering. ACCEPTED (skipped when the setting is Forced).
+- Round 2, 3: `game_fps` reads 0 on the CPU renderer. REJECTED: a diagnostic log field that read 0 before; the CPU
+  renderer is a developer path.
+- Round 3: "No issues".
+- Offline check of the revised patch (replayer, 6 captures): default filtering pixel-identical to the first version;
+  forced filtering pixel-identical to stock.
+- NOT rebuilt: `kessen3.exe` (developer folder and play copy) and the three unattended runs have the first version of
+  the seams patch. The next build recompiles one file (`GSRendererHW.cpp`) and relinks; the 572 tests do not cover it
+  and were not rerun.
+
+**Control runs, prepared and not run.** `work/onefactor.ps1` (local): run 1 `-Mode all -Build old`, run 2
+`-Mode plain`. The old build runs from a new folder `D:\k3-work\control-old-all` with its own card, so the play copy
+is only read; no `compiler\` folder there, so it cannot rebuild the game code (read in `app/main.cpp`, `game_code.cpp`).
+Old build SHA-256: `kessen3.exe` 20A315A96049E14483EEAAF1B643BD1364C99D4526516D67DB95997924480027, `k3_game.dll`
+358F816F0C074272487638132897AC6641526F9938FB39EB315C7430275E7B6E. New build: `kessen3.exe`
+D8B88237657D2104E6A091C33303317F2D6993422982991A211EDE9CAAB62271, `k3_game.dll` EC675788... . Run 3 (self-test), from
+`out\kessen3\Release` (its `k3_audit.dll` is today's; the play copy's is older):
+`kessen3.exe --selftest --iso "D:\Kessen III Play\Kessen III (USA).iso"`.
+
+**Number-rule audit** (paper only, work/fpu-audit-2026-12-27.md, local): the FPU compares (C.EQ/LT/LE, 12,369 uses)
+read the PS2's large numbers as not-a-number, and FPU/VU0 arithmetic rounds to nearest where PCSX2 rounds toward zero.
+Proposal: compares in one more rebuild at most; rounding mode after the beta. Not decided, nothing implemented.
+
+## 12-27 16:15 EST: FPU compare fix (Fable, section 6 of work/next-steps-fable.md). Written before code, build or run.
+
+Scope: one inline helper in `ps2_runtime_macros.h` mirroring PCSX2 `FPU.cpp` `fpuDouble` (exp-255 to the largest
+finite with the sign kept, denormals to signed zero), used by the C.EQ / C.LT / C.LE macros and their variants.
+Nothing else in the header. Then one clean full rebuild (with the reviewed second seams patch). Time box: review done
+and rebuild started by about 19:15; else restore `work/macros.fixed.h`, rebuild that, and list the compares for later.
+
+**Unit test, expected values (must fail on the old macros, pass on the new):**
+- 1000 < 0x7FFFFFFF true (0x7FFFFFFF > 1000); 0x7FFFFFFF <= 1000 false.
+- 0xFFFFFFFF < -1000 true.
+- 0x7F800000 == 0x7FFFFFFF true; 0x7FFFFFFF == 0x7F7FFFFF true (both clamp to the largest finite, as PCSX2 does).
+- Denormal 0x00000001 == 0 true; 0x80000001 == 0 true; 0 < 0x00000001 false.
+- Ordinary pairs unchanged: 1 < 2 true, 2 < 1 false, 1.5 == 1.5 true, 1.5 <= 1.5 true, -3 < -2 true, 0 == -0 true,
+  0x7F7FFFFF > 1e38 true, smallest normal 0x00800000 > 0 true.
+
+**Ask A, updated (replaces the three-run form above): 3 replays + self-test, about 14 minutes, all on the FINAL build
+except the control. No retry without asking.**
+1. Old build, all extras, the 11:26 recording (control). 2. Final build, all extras. 3. Final build, no extras.
+4. `--selftest` of the final build.
+Criteria as above (run 1 as "Run 1"; runs 2 and 3 carry the "Run 2" read-outs; no-panel-lines applies to run 2), plus:
+- AI movies, run 2 against run 1, per movie: frames missed "over the limit" not more than run 1's plus 2. If more, the
+  row-64 placement is the suspect: sharper movies stay an extra with that listed, or the placement is reverted.
+- Run 2 repeats the read-outs of the earlier all-extras run (Yes/No, icons, triangle, no panel lines).
+- Runs 2 and 3: `max_late_ms` highest window not above 20, and `game_fps` 29-31 (earlier runs: highest 9.5-13.3).
+- Self-test: passes, not more than the 6 known mismatches (fewer is noted).
+Ask B: unchanged, only on the final build and after Ask A passes. If run 1 comes out clean, the user also looks once at
+the tutorial prompt and page with the "extras on" shortcut (3 minutes).
+
+**Done, 12-27 16:30 (nothing launched, nothing committed).**
+- Test on the old macros: `FpuCompare_reads_operands_as_ps2` failed 4 assertions (work/tests-oldcmp.log; the second
+  failure in that run was a wrong working folder, gone when run from external/PS2Recomp). New macros: 573 of 573.
+- Codex round 4 (work/codex/r4): "No issues", before the rebuild started.
+- Clean full rebuild (work/build-all-1227c.log, 16:18-16:29): game DLLs and exe exit 0, includes the second seams patch.
+  SHA-256: kessen3.exe 4E47AC3FE22AED76..., k3_game.dll F84875D709FEC180..., k3_audit.dll 0FD1171ACF8D562B...
+- Play copy refreshed with those three files. Previous binaries: work/before-1227c/{dev,play,clang-game}.
+- `work/onefactor.ps1`: new-build runs now write to `<mode>-final` (not run).
+- Known limit: as in PCSX2, two different exponent-255 values now compare equal (hardware orders them).
+
+**Ask A, change before any run (user, 12-27, in chat):** all test windows are windowed and in the top-left corner,
+including both all-extras runs (were borderless). Old and new stay like for like; borderless is not covered by these runs.
+
+**Ask A results, 12-27 16:32-16:46 (approved by the user; windowed, top-left; files in work/onefactor, work/selftest-final).**
+All three replays exit 0, on course (same screen order), play copy card verified unchanged.
+- Self-test: PASS (0 failures; 6 known audit mismatches, same as before).
+- Old build, all extras: thin lines on the tutorial prompt and page (as expected); Yes/No, icons and map triangle
+  were RIGHT, so the replay cannot show fault 3. Status stays "not reproduced"; the user's eye on "extras on" decides.
+- Final build, all extras and no extras: Yes/No, icons, triangle right; no panel lines. Line fix seen against a control.
+- AI movies, over-limit misses per movie, old / final: 4/5, 14/14, 14/14, 11/11. PASS. The control shows the same
+  counts, so the higher counts noted earlier did not come from today's movie change.
+- guest_vps 59.8-60.2; no sound under-runs; max_late_ms highest: old 24.1, final 10.4 (extras), 15.1 (none). PASS.
+- game_fps: FAIL by the letter (29-31): one window at 28.5-28.6 (window 21) in all three runs, control included.
+  Not caused by today's build; limit not changed.
+- Seen, not a predeclared criterion (by eye on screenshots): at the tutorial prompt and during the march the old build
+  shows fewer riders and lacks some scenery that both final runs draw (work/onefactor/compare.jpg). Supports the
+  riders fix; replay positions can drift, so it is not proof. Ask B's criterion stands.
+
+**Ask B, first session, 12-28 05:03-05:11 (user; files in D:\Kessen III Play, work\play\2026-12-28_05-03-05_extras).**
+Deviation: played on the "extras on" shortcut, not default settings. New game, first battle, F9 twice on the march, F9
+twice at "Celebrate!", saved, quit (486 s, normal exit). NOT done: restart, load that save, mission 2.
+- Fog, share of fogged vertices with fog value 0: march 0.39% and 0.46%, "Celebrate!" 0.53% (limit 1%). PASS by number.
+  Screenshot of "Celebrate!": general, horse and troops textured. User's eye: not yet stated.
+- Riders: both march captures, stored bit = both rules for 110 of 110 soldiers, but 0 soldiers where the rules differ,
+  so by the predeclared criterion the captures say nothing. User's report on popping: not yet stated.
+- Log: guest_vps 59.8-60.2, no audio under-run windows, max_late_ms highest 23.9. Analysis: work\askb\.
+- Save written at 05:11; loading it is untested.
+
+User's report on the 12-28 session: "Vanishing riders are fixed" (by eye; the captures held no differing case).
+New: "red letters on the tutorial page look odd and fuzzy" (extras on). Under check.
+
+**Ask B, second session, 12-28 05:14-05:23 (user, "extras on").** Save from the first battle loaded; war council and the
+next battle played to the victory speech; saved again. Save/load criterion PASS. guest_vps 59.8-60.1, one window with
+an audio under-run, lowest game_fps 23.7 (median 30).
+User: "cut off sub titles on cutscenes" (F9s 05:16). Cause: today's placement of 640x336 AI movies at row 64 ends them
+at row 400; subtitle glyphs start at row 390 (captures 1798452980, 1798452999; work\askb\sub3.py), and the overlay is
+drawn over the game picture. The earlier centred placement ended at 392. Fix: clip the overlay at row 390. Rebuilt
+kessen3.exe only, Codex "No issues" (work\codex\subs.md), play copy updated. NOT yet seen in game. Not examined:
+subtitles over 640x448 AI movies (the overlay covers the whole frame there).
+The user decided on 12-28 to continue toward the beta.

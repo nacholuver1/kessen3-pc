@@ -12,7 +12,6 @@
 #include "frame_stats.h"
 
 #include "gs_pcsx2.h"
-#include "kessen2_overrides.h"
 #include "ps2_runtime.h"
 #include "runtime/ee_scheduler.h"
 #include "runtime/ps2_memory.h"
@@ -65,7 +64,7 @@ namespace kessen2
             // The GS registers carry an atomic copy of the VBlank count (the scheduler's own member is
             // a plain integer, written by the EE thread).
             s.vsync = runtime.memory().gs().vsyncTick.load(std::memory_order_acquire);
-            s.frames = stats().framesReleased;
+            s.frames = gsNewPictures(); // game_fps: counted by the GS hook (the frame gate is not wired up here)
             ps2xIopPerfCounters(s.iop);
             s.dmaNs = ps2xDmaPerfNs();
             ps2xDmaSendPerf(s.dmaSend);

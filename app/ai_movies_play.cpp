@@ -204,6 +204,10 @@ namespace kessen2
                         const int stride[4] = {w * 4};
                         if (!sws || sws_scale(sws, frm->data, frm->linesize, 0, h, dst, stride) != h)
                             return false;
+                        // The disc's movies end in one odd row (a thin line): repeat the row above over it (2 rows here).
+                        for (int r = 2; r >= 1 && h > 4; --r)
+                            std::copy_n(f->rgba.data() + size_t(h - 3) * w * 4, size_t(w) * 4,
+                                        f->rgba.data() + size_t(h - r) * w * 4);
                         f->grid.resize(kGridW * kGridH);
                         sampleGrid(f->rgba.data(), w, h, 0.0f, 0.0f, float(w), float(h), f->grid.data());
                         m_w = w;
@@ -334,11 +338,11 @@ namespace kessen2
             ++g_missed, ++g_missNoFrame;
             return;
         }
-        // The movie's area in the presented frame: the full width, centred in height (640x336 or 640x448 in the 640x448
-        // frame; the copy is twice the movie's size).
+        // The movie's area in the presented frame: the full width; 640x336 movies start at row 64 (not centred: measured
+        // on screenshots), 640x448 ones at row 0 (the copy is twice the movie's size).
         const float sy = fh / kFrameH;
         const float movieH = std::min(kFrameH, mh * 0.5f) * sy;
-        const float my0 = (fh - movieH) * 0.5f, mx0 = 0.0f, movieW = float(fw);
+        const float my0 = mh == 2 * 336 ? 64.0f * sy : (fh - movieH) * 0.5f, mx0 = 0.0f, movieW = float(fw);
         uint8_t grid[kGridW * kGridH];
         sampleGrid(rgba, int(fw), int(fh), mx0, my0, movieW, movieH, grid);
         double best = 0.0;
@@ -374,7 +378,10 @@ namespace kessen2
             g_texNumber = f->number;
         }
         // Only the part of the movie inside the shown source rows (a zoomed movie loses its top and bottom).
-        const float top = std::max(my0, src[1]), bottom = std::min(my0 + movieH, src[1] + src[3]);
+        // A 640x336 movie ends at row 400, but the game draws its subtitles from row 390 (measured in two captures):
+        // stop above them, or the copy hides the top of the text. Those last rows stay the game's own picture.
+        const float textTop = mh == 2 * 336 ? 390.0f * sy : fh;
+        const float top = std::max(my0, src[1]), bottom = std::min({my0 + movieH, src[1] + src[3], textTop});
         const float left = std::max(mx0, src[0]), right = std::min(mx0 + movieW, src[0] + src[2]);
         if (bottom <= top || right <= left || src[2] <= 0.0f || src[3] <= 0.0f)
             return;
