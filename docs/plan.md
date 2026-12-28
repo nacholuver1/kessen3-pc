@@ -1351,3 +1351,4 @@ title screen in screenshots, system header logged, no error box seen; closed ear
 Auto Mode ended early on the user's word. Not run: launch (b), the updater "No" answer. HELD for the user: the
 Microsoft flag on ps2_analyzer.exe (report as false positive, or release with a note); making the repos public; the
 release and tag; listings and the Reddit post; FUNDING.yml; deleting F:\Kessen III.
+Updater "No" answer (12-28 16:35, user: "run it"): PASS. Offer shown for a fake v0.1.1, answered No, game ran 73 s at 59.98 VBlank/s, 534 files unchanged, none added or removed.
