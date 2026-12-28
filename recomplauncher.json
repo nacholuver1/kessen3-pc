@@ -25,6 +25,7 @@
     ],
     "args": [
       "--no-launcher",
+      "--no-update-check",
       "--iso",
       "{input:game}"
     ]

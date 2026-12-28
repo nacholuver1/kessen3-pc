@@ -1300,3 +1300,21 @@ Speed result (12-28 09:30-09:44): PASS on all four criteria (old/new: vps min 59
 **Repeat test, written before the runs:** 4 old + 4 new, alternating, --seconds 140, same replay. Read-out: the prompt picture at about 131 s, blank or not. Old blank at all = not from today's changes. Only new blank = today's changes are suspect (not proof at this count).
 
 Repeat result (09:45-10:04): blank Yes/No in new-r3 only. Totals at standard settings: new 2 of 6 (new-a, new-r3), old (morning exe) 0 of 6. Too few to say today's changes cause it or raise it; the fault predates them (seen 12-27 with extras). In new-a it lasted to the end of the run (button icon still blank at 211 s). Cause unknown; README and release notes updated. Scratch runs: D:\k3-work\speed-*.
+
+## Beta package tests (12-28; user: "Yes, run the tests": up to three game starts, scratch copies only)
+Written before the runs. Scratch folders D:\k3-work\upd1, upd2, first1; the play copy is not touched.
+1. Update: package unzipped, exe replaced by an old-version build (0.0.9); local latest.json (file URL, SHA-256) offers a
+   fake 0.1.1 zip (the package plus a marker file). PASS: dialog appears; Yes installs; the marker file is there; the new
+   exe restarts; a seeded kessen3.ini line, game\disc\mc0 marker and logs survive; no .old of user files.
+2. Wrong checksum: same, digest wrong. PASS: refused with the message; no program file changed.
+3. First start from the exact release zip in an empty folder with only the disc. PASS: game code builds, the game starts
+   and reaches the title screen; log has the system header block; no error in it.
+
+Results (12-28 14:23-15:04). Test 1, first try: FAIL, packaging error (the zip took kessen3.exe from the stale
+out/kessen3-player; package-release.py now defaults to out/kessen3-beta and refuses an exe older than the sources).
+The updater itself installed and restarted. Test 1 repeated with the corrected zip: PASS (dialog, install, restart,
+game code built in 379 s, title screen, ini and card marker kept, no .old left). Test 3, first start: PASS (388 s build,
+title screen, 59.995 VBlank/s; update check answered 404 as expected while the repo is private). Test 2 (wrong
+checksum): not run yet.
+Test 2 (15:06): PASS. Bad SHA-256 refused with the message; 41 program/text files unchanged, no marker, no .old, save
+marker kept, no process left.

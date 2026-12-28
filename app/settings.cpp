@@ -424,6 +424,7 @@ namespace kessen2
           << "diagnostics = " << (s.diagnostics ? "on" : "off") << "      # frame timing lines in logs\\kessen3.log (for finding dips)\n"
           << "rumble = " << (s.rumble ? "on" : "off") << "\n"
           << "launcher = " << (s.launcher ? "on" : "off") << "            # the settings window at start; --launcher / --no-launcher\n"
+          << "check_updates = " << (s.checkUpdates ? "on" : "off") << "       # ask GitHub at start for a newer release; --no-update-check\n"
           << "ui_scale = " << s.uiScale << "           # the launcher's text size: 100, 125, 150, 175, 200\n"
           << "ee_loop_cycles = " << s.eeLoopCycles << "         # advanced: guest cycles per loop step, 1 to 64\n"
           ;
@@ -447,7 +448,6 @@ namespace kessen2
         keepText("menu_font", s.menuFont, d.menuFont);
         keepText("battle_hud", s.battleHud, d.battleHud);
         keep("card_backup", s.cardBackup, d.cardBackup);
-        keep("check_updates", s.checkUpdates, d.checkUpdates);
         o << "\n# Keyboard (key names such as Up, X, Space, Left Shift, or none)\n";
         for (int i = 0; i < kInCount; ++i)
             o << "key_" << kInputIds[i] << " = " << keyId(s.keys[i]) << "\n";

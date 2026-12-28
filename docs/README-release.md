@@ -14,13 +14,25 @@ A native Windows port of Kessen III (Koei, PS2, 2004), made with static recompil
 
 A settings window opens before the game: picture (window mode, resolution, internal resolution, aspect ratio,
 anti-aliasing, texture filtering, sharpening, VSync, FPS counter), the sharper textures and movies, sound, rumble,
-keyboard, controller and mouse. Keyboard, mouse or controller. Changes are saved to `kessen3.ini`; press Start Game.
+keyboard, controller and mouse. It works with keyboard, mouse or controller (d-pad or left stick). Changes are saved to `kessen3.ini`; press Start Game.
 
 To skip it, turn off "Show Launcher at Start" or start with `--no-launcher`; `--launcher` shows it again. Settings
 given on the command line override the saved ones for that start only.
 
 The compiler it uses (`compiler\`) is LLVM/Clang (Apache-2.0 with LLVM exception; licence in
 `compiler\LLVM-LICENSE.txt`) and our recompiler (PS2Recomp, GPL-3.0).
+
+## Buttons and text
+
+The game shows Xbox or PlayStation button pictures to match your controller (PlayStation for the keyboard), and
+redraws its letters and deployment menu smoother. "Button Icons" and "Menu Text" on the Graphics page change this;
+`original` gives the disc's own pictures.
+
+## Updates
+
+At start the game asks GitHub whether a newer version exists, and asks you before it changes anything. Settings, saves
+and game files are kept; the next start builds the game code again. To turn this off: "Check for Updates" in the
+launcher, or `--no-update-check`.
 
 ## Files
 
@@ -61,7 +73,8 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
 - At 16:9, unit name tags may sit off centre.
 - The red lettering in tutorial text looks fuzzy, with small ticks on its outlines.
 - With extras on, the game has felt slow at times; this is still being looked into.
-- Only the first two battles have been played to their end. Duels and later chapters are untested.
+- Some menu words and the small score numbers still look soft or speckled.
+- Only the first few battles have been played to their end. Duels and later chapters are untested.
 - The mono, stereo and Pro Logic II sound modes and the Japanese voices have not been judged by ear.
 
 ## Tested on
@@ -71,6 +84,10 @@ One PC: Windows 11, AMD Ryzen 7 5700X, NVIDIA GeForce RTX 4070 SUPER, 32 GB of m
 ## Needs
 
 64-bit Windows 10 or 11, a processor with AVX2 (Intel 4th generation or newer, AMD Ryzen or newer).
+
+## Steam Deck and Linux
+
+Untested. There is no Linux version; the Windows zip might run through Proton, but nobody has tried it.
 
 ## Credits and licence
 

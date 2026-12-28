@@ -1,6 +1,6 @@
 """Builds the release zip (SOP section 6) and runs the content check over it. Adapted from Kessen II PC's.
 
-  python -I tools/package-release.py [--build-dir out/kessen3-player] [--out DIR]
+  python -I tools/package-release.py [--build-dir out/kessen3-beta] [--out DIR]
       [--clang-dir DIR] [--resource-dir DIR] [--no-reference] [--plant FILE:NAME]
 
 Ships only: kessen3.exe, the runtime DLLs, ffmpeg.exe (LGPL build, for --make-ai-movies), resources/ (shaders),
@@ -30,7 +30,7 @@ def arg(name, default):
     return Path(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else default
 
 
-rel = arg("--build-dir", root / "out" / "kessen3-player") / "Release"
+rel = arg("--build-dir", root / "out" / "kessen3-beta") / "Release"
 out = arg("--out", root / "work" / "release")
 # The compiler comes from the pinned official LLVM release: python -I tools/fetch-llvm.py (fills work/llvm).
 clang_dir = arg("--clang-dir", root / "work" / "llvm" / "clang-dir")
@@ -54,6 +54,13 @@ if not cache.is_file():
 # A build type switches the runtime to /fp:fast (the fork's ReleaseMode.cmake): not the tested float behaviour.
 if re.search(r"^CMAKE_BUILD_TYPE:[A-Z]+=.+$", cache.read_text(errors="replace"), re.M):
     sys.exit(f"{rel.parent} sets CMAKE_BUILD_TYPE (runtime built with /fp:fast): reconfigure with -U CMAKE_BUILD_TYPE")
+
+# A program built before the sources changed must never ship (12-28: a stale build folder went into a zip).
+_exe = rel / "kessen3.exe"
+_newer = [p.name for d in ("app", "external/kzgs/src") for p in (root / d).rglob("*")
+          if p.suffix in (".cpp", ".h") and _exe.is_file() and p.stat().st_mtime > _exe.stat().st_mtime]
+if _newer:
+    sys.exit(f"{_exe} is older than {_newer}: build it first")
 
 files = [(rel / "kessen3.exe", "kessen3.exe"), (rel / "ffmpeg.exe", "ffmpeg.exe")]
 # Explicit inventory: the DLLs the build copied next to the exe (no links), and shader sources only under resources/.

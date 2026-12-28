@@ -25,6 +25,7 @@
 #include "boot_elf.h"
 #include "disc_finder.h"
 #include "first_start_build.h"
+#include "updater.h"
 #include "ee_sampler.h"
 #include "gs_pcsx2.h"
 #include "ai_movies.h"
@@ -102,7 +103,7 @@ namespace
         "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
         "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
         "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d", "--hd-textures", "--ai-movies", "--movies",
-        "--tv-look", "--picture-scaling", "--brightness", "--contrast", "--saturation", "--battle-detail", "--soft-shadows"};
+        "--tv-look", "--picture-scaling", "--brightness", "--contrast", "--saturation", "--battle-detail", "--soft-shadows", "--check-updates"};
 
     struct WideArgs
     {
@@ -166,6 +167,8 @@ namespace
                 opt.selfTest = true;
             else if (a == "--launcher" || a == "--no-launcher")
                 opt.launcher = a == "--launcher" ? 1 : 0;
+            else if (a == "--no-update-check")
+                opt.overrides.push_back("check_updates = off");
             else if (a == "--build-game-code")
                 opt.buildGameCode = true;
             else if (a == "--make-ai-movies")
@@ -505,6 +508,21 @@ int main(int argc, char *argv[])
         kessen2::winRedirectLog(kessen2::exeDir() / "logs" / "kessen3.log");
     }
     std::filesystem::remove(kessen2::exeDir() / "logs" / "start-error.txt", ec); // a stale reason would mislead
+    if (playerMode)
+        kessen2::logSystemInfo(); // the head of every bug report's log
+    // A newer release on GitHub? Asked before the game code is built, so that an update is not built twice.
+    // Releases only (a developer folder has no compiler\), and never in a test run.
+    if (playerMode && kessen2::playerInstall())
+    {
+        kessen2::updaterCleanup();
+        if (kessen2::updaterCheckAndApply(kessen2::loadSettings(false, opt.overrides).checkUpdates))
+        {
+            std::cout << "[kessen3] update: this start ends here" << std::endl;
+            std::cout.flush();
+            kessen2::asyncLogFinish();
+            return 0;
+        }
+    }
     // First start (or a new version) of a release: build game\code from the disc.
     if (std::string why; kessen2::playerInstall() && !kessen2::gameCodeCurrent(why))
     {

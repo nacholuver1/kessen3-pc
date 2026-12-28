@@ -5,9 +5,9 @@ release each belongs to and where the text came from). The platform layer (`app/
 (GPL-3.0); the single-ELF build glue (CMake shape, game DLL) from Kessen I PC (GPL-3.0).
 
 ## PS2Recomp
-- Source: https://github.com/ran-j/PS2Recomp (fork: https://github.com/nacholuver1/PS2Recomp)
-- License: GPL-3.0. Use: static recompiler and runtime. Our changes: the fork at commit a7e07ff1d93363810099256fd26ebcff0d7755a3
-  (branch kessen2-next) plus `patches/ps2recomp-ffmpeg-local-dir.patch` (PS2X_FFMPEG_LOCAL_DIR, taken from Kessen I PC). Upstream pull requests carried in the fork, with authors
+- Source: https://github.com/ran-j/PS2Recomp (fork: https://github.com/nacholuver1/kessen3-ps2recomp)
+- License: GPL-3.0. Use: static recompiler and runtime. Our changes: the fork https://github.com/nacholuver1/kessen3-ps2recomp at commit 20e83a0128d46ca3bc3453b4c5ccdcec02e87861
+  (its main branch) plus `patches/ps2recomp-ffmpeg-local-dir.patch` (PS2X_FFMPEG_LOCAL_DIR, taken from Kessen I PC). Upstream pull requests carried in the fork, with authors
   kept, are listed in the Kessen II PC `THIRD_PARTY_NOTICES.md` (same fork).
 
 ## PCSX2 and the KillzoneRecomp libraries

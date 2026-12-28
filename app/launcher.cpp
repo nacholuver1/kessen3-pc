@@ -175,7 +175,7 @@ namespace kessen2
         enum Page { kMain, kKeys, kPad, kGfx, kMouse };
 
         enum MainRow { kStart, kAspect, kDisplay, kResolution, kGraphics, kMovies, kAiMovies, kHdTextures, kFps, kVsync, kFrameGen, kDiag,
-                       kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kLauncherRow, kUiScale, kLogs, kShots, kReset, kQuit,
+                       kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kLauncherRow, kUpdates, kUiScale, kLogs, kShots, kReset, kQuit,
                        kMainRows };
         enum GfxRow { gUpscale, gRenderer, gAntiAliasing, gFilter, gAniso, gEdgeAA, gSharpen, gScaling, gTvLook, gBrightness,
                       gContrast, gSaturation, gBattleDetail, gSoftShadows, gButtonIcons, gMenuFont, gBack, kGfxRows };
@@ -448,6 +448,7 @@ namespace kessen2
             case kMouseRow: return "Mouse";
             case kRumble: return "Rumble";
             case kLauncherRow: return "Show Launcher at Start";
+            case kUpdates: return "Check for Updates";
             case kUiScale: return "Launcher Text Size";
             case kLogs: return "Open Logs Folder";
             case kShots: return "Open Screenshots Folder";
@@ -501,6 +502,7 @@ namespace kessen2
             case kSoundEngine: return s.soundEngine == "pcsx2" ? "PCSX2" : "Standard";
             case kRumble: return s.rumble ? "On" : "Off";
             case kLauncherRow: return s.launcher ? "On" : "Off";
+            case kUpdates: return s.checkUpdates ? "On" : "Off";
             case kUiScale: return std::to_string(s.uiScale) + "%";
             case kKeyboard: case kController: case kGraphics: case kMouseRow: return ">";
             default: return "";
@@ -564,6 +566,7 @@ namespace kessen2
             case kMouseRow: return "Use the mouse as a stick and buttons, beside the keyboard.";
             case kRumble: return "Controller vibration (Xbox-style controllers).";
             case kLauncherRow: return "Off: the game starts at once. Start with --launcher to see this screen again.";
+            case kUpdates: return "Ask GitHub at start whether there is a newer version. You are asked before anything changes.";
             case kUiScale: return "Bigger text for small or far screens; the list then scrolls. Only this screen changes.";
             case kLogs: return "The game's log files, for bug reports.";
             case kShots: return "Where F12 screenshots are saved.";
@@ -654,6 +657,7 @@ namespace kessen2
             case kFrameGen: s.presentNewOnly = !s.presentNewOnly; break;
             case kRumble: s.rumble = !s.rumble; break;
             case kLauncherRow: s.launcher = !s.launcher; break;
+            case kUpdates: s.checkUpdates = !s.checkUpdates; break;
             case kUiScale:
             {
                 const int kSteps[] = {100, 125, 150, 175, 200};

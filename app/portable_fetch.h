@@ -21,7 +21,7 @@ namespace kessen2
         std::string accept;                 // an Accept header ("application/vnd.github+json"), or empty
         std::string userAgent = "Kessen3PC";
         unsigned totalTimeoutMs = 0;        // 0: no overall limit (the per-step timeouts still apply)
-        bool allowTestUrls = false;         // K2_UPDATE_URL tests only: http:// and file:// URLs, and no SHA-256 pin needed
+        bool allowTestUrls = false;         // K3_UPDATE_URL tests only: http:// and file:// URLs, and no SHA-256 pin needed
         uint64_t maxBytes = 0;              // refuse a body larger than this (0: no limit)
         const std::atomic<bool> *stop = nullptr;  // polled between reads
         // Called with bytes received and the total (0 when unknown).

@@ -78,7 +78,7 @@ namespace kessen2
         std::string buttonIcons = "auto";          // button pictures: auto (by controller), playstation, xbox, original
         std::string menuFont = "sharp";             // dialog and prompt text: sharp (redrawn), original
         std::string battleHud = "original";       // battle HUD: ai (lettering redrawn, frames upscaled here), sharp, original
-        bool checkUpdates = false;                // ask GitHub for a newer release at start (off under RecompLauncher)
+        bool checkUpdates = true;                 // ask GitHub for a newer release at start (off under RecompLauncher)
         bool cardBackup = false;                  // copy the memory card to backups\ at each start (last 5 kept)
         bool launcher = true;                     // show the launcher (app/launcher.cpp) at a normal start
         std::array<int, kInCount> keys{};         // raylib KeyboardKey per input, 0 = none

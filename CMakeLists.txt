@@ -39,7 +39,7 @@ set(PS2X_ENABLE_FUNCTION_LOG_TRACKER OFF CACHE BOOL "Log every guest function en
 set(PS2X_ENABLE_AGRESSIVE_LOGS OFF CACHE BOOL "Very verbose runtime logs (slow)" FORCE)
 add_subdirectory(external/PS2Recomp)
 
-set(K3_VERSION_STRING "${PROJECT_VERSION}-dev")
+set(K3_VERSION_STRING "${PROJECT_VERSION}") # the updater compares it with the release tags: numbers only
 
 # The exe's VERSIONINFO (SOP section 6: it changed Microsoft's machine-learning verdict on our unsigned exes in the other projects).
 set(K3_RC "")
@@ -58,7 +58,7 @@ add_executable(kessen3
     app/flip_counter.cpp app/timeline_log.cpp app/ee_sampler.cpp app/settings.cpp app/picture_fx.cpp app/player.cpp app/win_platform.cpp
     app/frame_stats.cpp app/early_env.cpp app/game_code.cpp app/sysinfo.cpp app/cpu_check.cpp app/wide2d.cpp
     app/disc_finder.cpp app/boot_elf.cpp app/first_start_build.cpp app/async_log.cpp
-    app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp
+    app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp app/updater.cpp
     app/ai_movies.cpp app/ai_movies_play.cpp
     app/launcher.cpp app/launcher_step.cpp
     ${K3_RC})
