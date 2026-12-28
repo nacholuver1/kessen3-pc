@@ -1322,3 +1322,32 @@ Release zip from a clean clone of c02ad65 (12-28 15:55; pinned PCSX2 + 12 patche
 work/release/Kessen3PC-0.1.0-Windows-x64.zip, SHA-256 97e1b0fe3b78ec12c638af12788932d5e9518f77a4789f9bdc000ee0918af914,
 content check clean, same file list and expected game code as the tested trial zip; exe, tools and six DLLs differ.
 Not yet started. tools/clone-check.sh --local-deps lacks external/ffmpeg for ffmpeg.exe (copy it by hand): fix later.
+
+## AUTO MODE: 12-28 16:02 until 17:15 EST (user, in chat: "auto mode until 5:15pm")
+Fable approved (16:03): (1) push fork then main to the two PRIVATE repos (confirm private; content check over the outgoing
+range; no force; verify the pin); (2) VirusTotal on the three exes from the final zip, after a scan for user names or
+home paths in them (found = do not upload); record counts; no vendor reports; (3) fresh clone test with downloads
+(pinned PCSX2 commit, pinned SHA-256 deps; new folder on D:; fix clone-check's ffmpeg first; fall back to --local-deps
+if not started by 16:35, then leave the item open); (4) at most two launches, criteria first, one attempt each: (a)
+4-thread first start in a ~170-character path, skip if it cannot finish by 17:10, (b) updater "No"; (5) record, commit,
+push. Also: identity sweep (authors, paths), zip SHA-256 in the release notes, read the community files, keep the known
+fault and one-PC coverage stated. Held for the user: publishing, release, listings, posts, FUNDING.yml, false-positive
+reports, history rewrite, deleting F:\Kessen III.
+VirusTotal (12-28 16:11, the three exes from zip 97e1b0fe): kessen3.exe 0/70, ps2_recomp.exe 0/67, ps2_analyzer.exe
+1/70: Microsoft only, Trojan:Win32/Wacatac.B!ml (a machine-learning verdict; sha256 ae49aa8bc34f3bd6...). This PC's
+Defender (real-time on) has not reacted to the unpacked copy. No rebuild, no report sent: the user's decision.
+https://www.virustotal.com/gui/file/ae49aa8bc34f3bd64ff6f0ce02e7cf44ebd6cc24bf326a8bc630e65c6c1ad710
+First start from zip 97e1b0fe in an empty folder (12-28 16:00-16:13): PASS. Game code built 420 s, title screen and
+attract mode seen in screenshots, 318.7 s at 59.99 VBlank/s, clean exit, update check 404 (repo private).
+Criteria for launch (a), written before the run: same zip, folder path about 170 characters with spaces, process and
+its build tools limited to 4 threads. PASS = game code builds, title screen in a screenshot, system header in the log,
+no error box. Functional only: timings not valid (the clean-clone build runs beside it). One attempt.
+Fresh clone test (12-28 16:08-16:14, tools/clone-check.sh, full downloads): PASS. Submodule from GitHub at 20e83a0,
+PCSX2 at the pinned commit, deps by pinned SHA-256, kessen3.exe built. (Two earlier tries failed on how they were
+launched: a wrong shell path, then MSYS_NO_PATHCONV inherited by the script, which sent PCSX2 to D:\d\... .)
+Launch (a), long folder (157 characters, with spaces) on 4 threads: PASS. Game code built 1000 s (420 s with 16),
+title screen in screenshots, system header logged, no error box seen; closed early at about 16:40 by the user's "end now".
+
+Auto Mode ended early on the user's word. Not run: launch (b), the updater "No" answer. HELD for the user: the
+Microsoft flag on ps2_analyzer.exe (report as false positive, or release with a note); making the repos public; the
+release and tag; listings and the Reddit post; FUNDING.yml; deleting F:\Kessen III.
