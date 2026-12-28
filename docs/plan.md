@@ -1352,3 +1352,4 @@ Auto Mode ended early on the user's word. Not run: launch (b), the updater "No" 
 Microsoft flag on ps2_analyzer.exe (report as false positive, or release with a note); making the repos public; the
 release and tag; listings and the Reddit post; FUNDING.yml; deleting F:\Kessen III.
 Updater "No" answer (12-28 16:35, user: "run it"): PASS. Offer shown for a fake v0.1.1, answered No, game ran 73 s at 59.98 VBlank/s, 534 files unchanged, none added or removed.
+False-alarm report sent to Microsoft (12-28 16:43, the user solved the captcha and submitted): submission 5ffcaf02-84b3-4918-9844-90320bc9ad89, status Submitted, determination pending (cloud still says Trojan:Script/Wacatac.C!ml for the zip; definitions 1.469.11.0). https://www.microsoft.com/en-us/wdsi/submission/5ffcaf02-84b3-4918-9844-90320bc9ad89
