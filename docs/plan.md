@@ -1318,3 +1318,7 @@ title screen, 59.995 VBlank/s; update check answered 404 as expected while the r
 checksum): not run yet.
 Test 2 (15:06): PASS. Bad SHA-256 refused with the message; 41 program/text files unchanged, no marker, no .old, save
 marker kept, no process left.
+Release zip from a clean clone of c02ad65 (12-28 15:55; pinned PCSX2 + 12 patches, pinned deps bundle 976078f5):
+work/release/Kessen3PC-0.1.0-Windows-x64.zip, SHA-256 97e1b0fe3b78ec12c638af12788932d5e9518f77a4789f9bdc000ee0918af914,
+content check clean, same file list and expected game code as the tested trial zip; exe, tools and six DLLs differ.
+Not yet started. tools/clone-check.sh --local-deps lacks external/ffmpeg for ffmpeg.exe (copy it by hand): fix later.
