@@ -1,15 +1,16 @@
-// Kessen II's menu font, redrawn smooth. Our own strokes; no game data.
+// Kessen III's menu font, redrawn smooth. Our own strokes; no game data.
 // SPDX-License-Identifier: GPL-3.0+
 #pragma once
 
 #include <cstdint>
 
-// The dialog and prompt font: one 512x128 4-bit sheet of 14x28 cells (PCSX2 texture hash below), white with soft edges.
-// The replacement is 4 times larger; the game keeps its own letter widths, so each letter stays inside its old box.
-constexpr uint64_t kKzFontSheetHash = 0xcc6c57c3b4be67b3ull;
-constexpr int kKzFontSheetWidth = 512, kKzFontSheetHeight = 128, kKzFontScale = 4;
+// The dialog and prompt font: a 256x512 4-bit sheet, white with soft edges, whose letters are 16x20 cells in ASCII
+// order from y 256 (PCSX2 hash of that part below). The replacement is 4 times larger; each letter is fitted into the
+// box its original ink fills, so the game's spacing stays as it was.
+constexpr uint64_t kKzFontRowHash = 0xf9e359f0c8c2da2bull; // x 0..256, y 256..400
+constexpr int kKzFontSheetWidth = 256, kKzFontSheetHeight = 512, kKzFontScale = 4;
 
-// src: the decoded sheet (RGBA8, R in the low byte), 512x128, `srcPitch` pixels per row. dst: 2048x512 pixels.
+// src: the decoded sheet (RGBA8, R in the low byte), 256x512, `srcPitch` pixels per row. dst: 1024x2048 pixels.
 // The letters take the colour and the strength of the sheet's strongest texel.
 void kzDrawFontSheet(const uint32_t* src, int srcPitch, uint32_t* dst);
 
@@ -17,4 +18,12 @@ void kzDrawFontSheet(const uint32_t* src, int srcPitch, uint32_t* dst);
 void KzSetMenuFontSharp(bool sharp);
 bool KzMenuFontSharp();
 uint32_t KzMenuFontChanges(); // how often it has changed: textures built before a change must go
-bool KzIsFontSheet(uint64_t texHash);
+bool KzIsFontSheet(uint64_t rowHash);
+
+// The deployment menu's words ("Position" ... "Start Battle"): ready-made pictures, dark letters on a soft light
+// halo, in the lower part of a 256x512 256-colour sheet (PCSX2 hash of x 0..208, y 352..512 below). Sharpened 4 times
+// larger along with the letters above; the rest of the sheet is filtered up as the game would.
+constexpr uint64_t kKzWordsPartHash = 0xc4478586e31346a3ull; // x 0..208, y 352..512
+// src: the decoded sheet, 256x512. dst: 1024x2048 pixels.
+void kzDrawWordSheet(const uint32_t* src, int srcPitch, uint32_t* dst);
+bool KzIsWordSheet(uint64_t partHash);

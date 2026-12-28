@@ -13,6 +13,7 @@ namespace kessen2
     std::filesystem::path aiMoviesDir();                 // exeDir()/movies/ai
     int aiMoviesMake(const std::filesystem::path &iso);  // the step itself; "progress <0-1> <text>" lines; exit code
     bool aiMoviesCurrent();                              // the folder holds the current recipe's movies (maybe not all)
+    bool aiMoviesMade(bool fresh = false);               // every movie made and still there (re-read once a second)
 
     // In game, from the present callback (between BeginDrawing and EndDrawing, after the frame is drawn): while a
     // movie plays whose copy exists, draws the copy's frame over it when it matches what the game shows. The game

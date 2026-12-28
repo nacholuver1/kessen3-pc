@@ -5,6 +5,7 @@
 //   frames a few either side of it, compared on a 48 x 27 grid of brightness inside the movie's area; the closest
 //   one under the threshold is drawn, else nothing (the original stays). The game's sound and timing are untouched.
 #include "ai_movies.h"
+#include "picture_fx.h"
 #include "settings.h"
 
 #include "raylib.h"
@@ -359,9 +360,6 @@ namespace kessen2
         }
         if (f->w != mw || f->h != mh)
             return;
-        ++g_drawn;
-        g_sinceDrawn = 0;
-        g_worst = std::max(g_worst, best);
         if (g_tex.id == 0 || g_tex.width != mw || g_tex.height != mh)
         {
             if (g_tex.id != 0)
@@ -370,6 +368,7 @@ namespace kessen2
             g_tex = LoadTextureFromImage(blank);
             UnloadImage(blank);
             SetTextureFilter(g_tex, TEXTURE_FILTER_BILINEAR);
+            SetTextureWrap(g_tex, TEXTURE_WRAP_CLAMP); // picture effects sample past the edge: don't wrap around
             g_texNumber = UINT32_MAX;
         }
         if (g_texNumber != f->number)
@@ -378,19 +377,28 @@ namespace kessen2
             g_texNumber = f->number;
         }
         // Only the part of the movie inside the shown source rows (a zoomed movie loses its top and bottom).
-        // A 640x336 movie ends at row 400, but the game draws its subtitles from row 390 (measured in two captures):
-        // stop above them, or the copy hides the top of the text. Those last rows stay the game's own picture.
-        const float textTop = mh == 2 * 336 ? 390.0f * sy : fh;
+        // A 640x336 movie ends at row 400, but the game draws its subtitles in two lines, rows 370-394 and 410-434
+        // (from the text sprites in an F9 capture): stop above the upper line, or the copy hides it. Rows 370-400
+        // stay the game's own picture, with or without text.
+        const float textTop = mh == 2 * 336 ? 370.0f * sy : fh;
         const float top = std::max(my0, src[1]), bottom = std::min({my0 + movieH, src[1] + src[3], textTop});
         const float left = std::max(mx0, src[0]), right = std::min(mx0 + movieW, src[0] + src[2]);
         if (bottom <= top || right <= left || src[2] <= 0.0f || src[3] <= 0.0f)
             return;
+        ++g_drawn;
+        g_sinceDrawn = 0;
+        g_worst = std::max(g_worst, best);
         const float kx = dst[2] / src[2], ky = dst[3] / src[3];
         const Rectangle texRect{(left - mx0) / movieW * mw, (top - my0) / movieH * mh, (right - left) / movieW * mw,
                                 (bottom - top) / movieH * mh};
         const Rectangle screen{dst[0] + (left - src[0]) * kx, dst[1] + (top - src[1]) * ky, (right - left) * kx,
                                (bottom - top) * ky};
+        // The player's picture options cover the sharper copy too (its own texture, the game picture's box).
+        const float src4[4] = {texRect.x, texRect.y, texRect.width, texRect.height};
+        const float dst4[4] = {screen.x, screen.y, screen.width, screen.height};
+        pictureFxBegin(mw, mh, src4, dst4, dst, true);
         DrawTexturePro(g_tex, texRect, screen, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
+        pictureFxEnd();
         rlDrawRenderBatchActive(); // screenshots read the framebuffer
     }
 

@@ -6,6 +6,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <chrono>
 #include <windows.h>
 
 #include <algorithm>
@@ -203,6 +204,33 @@ namespace kessen2
 
     bool aiMoviesCurrent() { return readLine(aiMoviesDir() / "recipe.txt") == kRecipe; }
 
+    // done.txt: the recipe, then one movie file name per line. The launcher asks every frame, so the answer is kept
+    // for a second.
+    bool aiMoviesMade(bool fresh)
+    {
+        static std::chrono::steady_clock::time_point when{};
+        static bool made = false;
+        const auto now = std::chrono::steady_clock::now();
+        if (!fresh && when.time_since_epoch().count() != 0 && now - when < std::chrono::seconds(1))
+            return made;
+        when = now;
+        made = false;
+        std::ifstream f(aiMoviesDir() / "done.txt");
+        std::string line;
+        if (!std::getline(f, line) || line != kRecipe)
+            return made;
+        size_t listed = 0;
+        while (std::getline(f, line))
+        {
+            std::error_code ec;
+            const fs::path p = aiMoviesDir() / line;
+            if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) == 0 || ec)
+                return made;
+            ++listed;
+        }
+        return made = listed > 0;
+    }
+
     int aiMoviesMake(const fs::path &iso)
     {
         std::error_code ec;
@@ -284,6 +312,8 @@ namespace kessen2
             if (isWanted(i) && !haveMovie(movies[i]))
                 left += uint64_t(movies[i].sectors) * kSector;
         const uint64_t need = left ? left * 5 / 2 + (14ull << 30) : 0;
+        if (left) // a movie is missing: not all made until this run ends well
+            fs::remove(aiMoviesDir() / "done.txt", ec);
         const fs::space_info space = fs::space(exeDir() / "movies", ec);
         if (!ec && space.available < need)
         {
@@ -326,6 +356,20 @@ namespace kessen2
         {
             say("Made only the movies named in K3_AI_MOVIES_ONLY.");
             return 0;
+        }
+        // Written beside it and renamed, so a failed or half write never leaves a short list that looks complete.
+        const fs::path part = aiMoviesDir() / "done.part";
+        std::ofstream mark(part);
+        mark << kRecipe << '\n';
+        for (const Movie &m : movies)
+            mark << m.lbn << ".mp4\n";
+        mark.close();
+        if (mark)
+            fs::rename(part, aiMoviesDir() / "done.txt", ec);
+        if (!mark || ec)
+        {
+            say("Could not write the movies' done mark: run Make again.");
+            return 1;
         }
         progress(1.0, "Done: %zu movies", movies.size());
         return 0;

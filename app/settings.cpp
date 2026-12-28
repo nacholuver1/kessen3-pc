@@ -301,6 +301,13 @@ namespace kessen2
                 s.resWidth = (n * 16 / 9 + 1) & ~1, s.resHeight = n; // older files: it sized windowed mode only
             else if (k == "internal_resolution" && (n = number(v)) >= 1 && n <= 8)
                 s.upscale = n;
+            else if (k == "tv_look" && (v == "off" || v == "scanlines" || v == "diagonal" || v == "triangular" || v == "wave" || v == "crt"))
+                s.tvLook = v;
+            else if (k == "picture_scaling" && (v == "smooth" || v == "sharp" || v == "pixels"))
+                s.pictureScaling = v;
+            else if ((k == "brightness" || k == "contrast" || k == "saturation") && (n = number(v)) >= 0 && n <= 100)
+                (k == "brightness" ? s.brightness : k == "contrast" ? s.contrast : s.saturation) =
+                    k == "saturation" ? n : std::max(n, 10); // lower brightness or contrast would blank the picture
             else if (k == "renderer" && (v == "d3d11" || v == "d3d12" || v == "vulkan"))
                 s.renderer = v;
             else if (k == "anti_aliasing" && (v == "off" || v == "fxaa" || v == "smaa"))
@@ -325,6 +332,8 @@ namespace kessen2
             else if (k == "wide_2d" && parseBool(v, b)) s.wide2d = b;
             else if (k == "ai_movies" && parseBool(v, b)) s.aiMovies = b;
             else if (k == "hd_textures" && parseBool(v, b)) s.hdTextures = b;
+            else if (k == "battle_detail" && parseBool(v, b)) s.battleDetail = b;
+            else if (k == "soft_shadows" && parseBool(v, b)) s.softShadows = b;
             else if (k == "voice" && (v == "english" || v == "japanese"))
                 s.voice = v;
             else if (k == "japanese_disc")
@@ -389,14 +398,22 @@ namespace kessen2
           << "resolution = " << (s.resWidth > 0 ? std::to_string(s.resWidth) + "x" + std::to_string(s.resHeight) : std::string("desktop"))
           << "       # WIDTHxHEIGHT or desktop (Fullscreen: the screen's mode; Windowed: 640x448)\n"
           << "internal_resolution = " << s.upscale << "     # 1 (original 640x448) to 8 (7 and 8 are for 4K screens)\n"
+          << "picture_scaling = " << s.pictureScaling << "    # how the picture is stretched to the window: smooth, sharp, pixels\n"
+          << "tv_look = " << s.tvLook << "              # old TV looks: off, scanlines, diagonal, triangular, wave, crt\n"
+          << "brightness = " << s.brightness << "             # 10 to 100, 50 = as the game draws it\n"
+          << "contrast = " << s.contrast << "               # 10 to 100, 50 = as the game draws it\n"
+          << "saturation = " << s.saturation << "             # 0 to 100, 50 = as the game draws it, 0 = black and white\n"
           << "renderer = " << s.renderer << "            # d3d11, d3d12, vulkan\n"
           << "anti_aliasing = " << s.antiAliasing << "         # off, fxaa, smaa\n"
           << "texture_filtering = " << s.textureFilter << "     # ps2, forced, forced_sprites, nearest\n"
           << "anisotropic_filtering = " << s.anisotropy << "   # 0, 2, 4, 8, 16\n"
           << "edge_aa = " << (s.edgeAA ? "on" : "off") << "              # PS2 edge anti-aliasing (AA1)\n"
           << "sharpening = " << (s.sharpening ? "on" : "off") << "          # gentle sharpening of the game picture\n"
+          << "movies = " << s.movies << "                # 4:3 (black bars), zoom (at a wide aspect: fill the width, top and bottom cut)\n"
           << "ai_movies = " << (s.aiMovies ? "on" : "off") << "           # sharper movies (AI); make them once first: kessen3 --make-ai-movies --iso <disc.iso>\n"
           << "hd_textures = " << (s.hdTextures ? "on" : "off") << "         # sharper ground, scenery and characters; make them once first: kessen3 --make-hd-textures --iso <disc.iso>\n"
+          << "battle_detail = " << (s.battleDetail ? "on" : "off") << "       # experimental: detailed soldiers to about 3,000 units, 96 in 3D instead of 58\n"
+          << "soft_shadows = " << (s.softShadows ? "on" : "off") << "        # a smoother, slightly larger shadow under soldiers\n"
           << "volume = " << s.volume << "              # 0 to 100\n"
           << "sound_engine = " << s.soundEngine << "     # standard, pcsx2 (the PS2's reverb and noise effects)\n"
           << (s.iso.empty() ? std::string() : "iso = \"" + s.iso + "\"\n")
@@ -406,8 +423,32 @@ namespace kessen2
           << "vsync = " << (s.vsync ? "on" : "off") << "            # waits for the monitor's refresh (against tearing); off: less input delay\n"
           << "diagnostics = " << (s.diagnostics ? "on" : "off") << "      # frame timing lines in logs\\kessen3.log (for finding dips)\n"
           << "rumble = " << (s.rumble ? "on" : "off") << "\n"
+          << "launcher = " << (s.launcher ? "on" : "off") << "            # the settings window at start; --launcher / --no-launcher\n"
+          << "ui_scale = " << s.uiScale << "           # the launcher's text size: 100, 125, 150, 175, 200\n"
           << "ee_loop_cycles = " << s.eeLoopCycles << "         # advanced: guest cycles per loop step, 1 to 64\n"
-          << "\n# Keyboard (key names such as Up, X, Space, Left Shift, or none)\n";
+          ;
+        // Keys the loader takes that have no line above: written when set, so that a save does not lose them.
+        const Settings d = defaultSettings();
+        auto keep = [&o](const char *key, bool value, bool standard)
+        {
+            if (value != standard)
+                o << key << " = " << (value ? "on" : "off") << "\n";
+        };
+        auto keepText = [&o](const char *key, const std::string &value, const std::string &standard)
+        {
+            if (value != standard)
+                o << key << " = " << value << "\n";
+        };
+        keep("fine_depth", s.fineDepth, d.fineDepth);
+        keep("far_soldiers", s.farSoldiers, d.farSoldiers);
+        keep("smooth_60", s.smooth60, d.smooth60);
+        keepText("voice", s.voice, d.voice);
+        keepText("button_icons", s.buttonIcons, d.buttonIcons);
+        keepText("menu_font", s.menuFont, d.menuFont);
+        keepText("battle_hud", s.battleHud, d.battleHud);
+        keep("card_backup", s.cardBackup, d.cardBackup);
+        keep("check_updates", s.checkUpdates, d.checkUpdates);
+        o << "\n# Keyboard (key names such as Up, X, Space, Left Shift, or none)\n";
         for (int i = 0; i < kInCount; ++i)
             o << "key_" << kInputIds[i] << " = " << keyId(s.keys[i]) << "\n";
         o << "\n# Controller: a, b, x, y, lb, rb, lt, rt, back, start, ls, rs, dpad_up/down/left/right, none\n";
@@ -454,6 +495,8 @@ namespace kessen2
     {
         if (key == 0)
             return "-";
+        if (key == KEY_MINUS) // its file name "-" would look like no key
+            return "Minus";
         const auto &m = keyNames();
         const auto it = m.find(key);
         return it != m.end() ? it->second : "Key " + std::to_string(key);

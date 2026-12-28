@@ -55,11 +55,12 @@ add_executable(kessen3
     app/selftest.cpp app/hle_audit.cpp
     app/vu1_microvu.cpp app/gs_pcsx2.cpp app/spu2_pcsx2.cpp
     app/perf_split.cpp app/fig_interp.cpp app/fig_helper.cpp app/fig_present.cpp app/fig_replay.cpp app/fig_engine2.cpp
-    app/flip_counter.cpp app/timeline_log.cpp app/ee_sampler.cpp app/settings.cpp app/player.cpp app/win_platform.cpp
+    app/flip_counter.cpp app/timeline_log.cpp app/ee_sampler.cpp app/settings.cpp app/picture_fx.cpp app/player.cpp app/win_platform.cpp
     app/frame_stats.cpp app/early_env.cpp app/game_code.cpp app/sysinfo.cpp app/cpu_check.cpp app/wide2d.cpp
     app/disc_finder.cpp app/boot_elf.cpp app/first_start_build.cpp app/async_log.cpp
     app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp
     app/ai_movies.cpp app/ai_movies_play.cpp
+    app/launcher.cpp app/launcher_step.cpp
     ${K3_RC})
 target_compile_definitions(kessen3 PRIVATE K2_GAME_DLL=1 K3_BUILD=1 K3_VERSION="${K3_VERSION_STRING}")
 target_include_directories(kessen3 PRIVATE "${CMAKE_SOURCE_DIR}/app")

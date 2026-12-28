@@ -24,8 +24,470 @@
       "kessen3.exe"
     ],
     "args": [
+      "--no-launcher",
       "--iso",
       "{input:game}"
+    ]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{install}/kessen3.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "display",
+      "label": "Window mode",
+      "group": "Display",
+      "help": "Windowed, borderless or full screen.",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "display": "windowed"
+          }
+        },
+        {
+          "label": "Borderless",
+          "set": {
+            "display": "borderless"
+          }
+        },
+        {
+          "label": "Full screen",
+          "set": {
+            "display": "fullscreen"
+          }
+        }
+      ],
+      "defaults": {
+        "display": "windowed"
+      }
+    },
+    {
+      "id": "aspect",
+      "label": "Screen shape",
+      "group": "Display",
+      "help": "Wider shapes show more of the 3D view; flat 2D pictures are stretched.",
+      "choices": [
+        {
+          "label": "4:3 (original)",
+          "set": {
+            "aspect": "4:3"
+          }
+        },
+        {
+          "label": "16:10",
+          "set": {
+            "aspect": "16:10"
+          }
+        },
+        {
+          "label": "16:9",
+          "set": {
+            "aspect": "16:9"
+          }
+        },
+        {
+          "label": "21:9",
+          "set": {
+            "aspect": "21:9"
+          }
+        },
+        {
+          "label": "Match the screen",
+          "set": {
+            "aspect": "auto"
+          }
+        }
+      ],
+      "defaults": {
+        "aspect": "4:3"
+      }
+    },
+    {
+      "id": "internal_resolution",
+      "label": "Internal resolution",
+      "group": "Display",
+      "help": "Multiple of the PS2's 640x448 the picture is drawn at. Higher needs a stronger graphics card.",
+      "choices": [
+        {
+          "label": "1x (original)",
+          "set": {
+            "internal_resolution": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "internal_resolution": "2"
+          }
+        },
+        {
+          "label": "3x",
+          "set": {
+            "internal_resolution": "3"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "internal_resolution": "4"
+          }
+        },
+        {
+          "label": "6x",
+          "set": {
+            "internal_resolution": "6"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "internal_resolution": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "internal_resolution": "1"
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "group": "Display",
+      "help": "Waits for the monitor's refresh, against tearing.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "vsync": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "vsync": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "vsync": "off"
+      }
+    },
+    {
+      "id": "sharpening",
+      "label": "Sharpening",
+      "group": "Graphics",
+      "help": "A little extra crispness for the game picture.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "sharpening": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "sharpening": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "sharpening": "off"
+      }
+    },
+    {
+      "id": "anti_aliasing",
+      "label": "Anti-aliasing",
+      "group": "Graphics",
+      "help": "Smooths jagged edges. SMAA works on Direct3D 11 only.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "anti_aliasing": "off"
+          }
+        },
+        {
+          "label": "FXAA",
+          "set": {
+            "anti_aliasing": "fxaa"
+          }
+        },
+        {
+          "label": "SMAA",
+          "set": {
+            "anti_aliasing": "smaa"
+          }
+        }
+      ],
+      "defaults": {
+        "anti_aliasing": "off"
+      }
+    },
+    {
+      "id": "hd_textures",
+      "label": "Sharper textures",
+      "group": "Graphics",
+      "help": "Needs the textures made first (the game's own launcher, or --make-hd-textures). Off shows the originals.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "hd_textures": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "hd_textures": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "hd_textures": "off"
+      }
+    },
+    {
+      "id": "ai_movies",
+      "label": "Sharper movies",
+      "group": "Graphics",
+      "help": "Needs the movies made first (the game's own launcher, or --make-ai-movies; several hours). Off shows the originals.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "ai_movies": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "ai_movies": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "ai_movies": "off"
+      }
+    },
+    {
+      "id": "battle_detail",
+      "label": "Battle detail (experimental)",
+      "group": "Graphics",
+      "help": "Detailed soldiers and horses farther from the camera, and up to 96 soldier figures in 3D instead of 58. Not yet tried in play; may slow large battles.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "battle_detail": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "battle_detail": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "battle_detail": "off"
+      }
+    },
+    {
+      "id": "soft_shadows",
+      "label": "Soft shadows",
+      "group": "Graphics",
+      "help": "A smoother, slightly larger round shadow under soldiers. A small change, not a real shadow.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "soft_shadows": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "soft_shadows": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "soft_shadows": "off"
+      }
+    },
+    {
+      "id": "tv_look",
+      "label": "Old TV look",
+      "group": "Graphics",
+      "help": "Imitates an old television.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "tv_look": "off"
+          }
+        },
+        {
+          "label": "Scanlines",
+          "set": {
+            "tv_look": "scanlines"
+          }
+        },
+        {
+          "label": "Diagonal",
+          "set": {
+            "tv_look": "diagonal"
+          }
+        },
+        {
+          "label": "Triangular",
+          "set": {
+            "tv_look": "triangular"
+          }
+        },
+        {
+          "label": "Wave",
+          "set": {
+            "tv_look": "wave"
+          }
+        },
+        {
+          "label": "CRT screen",
+          "set": {
+            "tv_look": "crt"
+          }
+        }
+      ],
+      "defaults": {
+        "tv_look": "off"
+      }
+    },
+    {
+      "id": "renderer",
+      "label": "Graphics API",
+      "group": "Display",
+      "help": "Direct3D 11 is the default. Try another if it fails.",
+      "choices": [
+        {
+          "label": "Direct3D 11",
+          "set": {
+            "renderer": "d3d11"
+          }
+        },
+        {
+          "label": "Direct3D 12",
+          "set": {
+            "renderer": "d3d12"
+          }
+        },
+        {
+          "label": "Vulkan",
+          "set": {
+            "renderer": "vulkan"
+          }
+        }
+      ],
+      "defaults": {
+        "renderer": "d3d11"
+      },
+      "advanced": true
+    },
+    {
+      "id": "sound_engine",
+      "label": "Sound engine",
+      "group": "Audio",
+      "help": "PCSX2 has the PS2's reverb and noise effects: try it if sound misbehaves.",
+      "choices": [
+        {
+          "label": "Standard",
+          "set": {
+            "sound_engine": "standard"
+          }
+        },
+        {
+          "label": "PCSX2",
+          "set": {
+            "sound_engine": "pcsx2"
+          }
+        }
+      ],
+      "defaults": {
+        "sound_engine": "standard"
+      }
+    },
+    {
+      "id": "rumble",
+      "label": "Controller rumble",
+      "group": "Controls",
+      "help": "Vibration on controllers that have it.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rumble": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "rumble": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "rumble": "off"
+      }
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse",
+      "group": "Controls",
+      "help": "Use the mouse beside the keyboard. Click in the game to use it, F2 releases it.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "mouse": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "mouse": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "mouse": "off"
+      }
+    }
+  ],
+  "exit_codes": {
+    "20": "The game code could not be built from your disc: see logs\\build-game-code.log.",
+    "21": "This is not the US Kessen III disc (SLUS-21119): choose a disc image of the US release.",
+    "22": "Not enough disk space to build the game code: about 2 GB free is needed in the game folder.",
+    "23": "Building the game code was stopped. It starts again the next time you play.",
+    "24": "The game code is already being built (another copy of the game is running).",
+    "25": "The compiler folder is missing or damaged: install the release again."
+  },
+  "saves": [
+    "{install}/game/disc/mc0"
+  ],
+  "folders": {
+    "logs": [
+      {
+        "path": "{install}/logs"
+      }
     ]
   }
 }

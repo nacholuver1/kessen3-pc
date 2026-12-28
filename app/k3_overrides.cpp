@@ -3,12 +3,14 @@
 // The hook tables are in app/k3_override_tables.inc and are empty.
 #include "kessen2_overrides.h"
 
+#include "battle_detail.h"
 #include "game_overrides.h"
 #include "ground_order.h"
 #include "player.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "ps2_stubs.h"
+#include "soft_shadow.h"
 #include "wide2d.h"
 
 #include <algorithm>
@@ -162,15 +164,202 @@ namespace
                   << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
     }
 
+    // Battle detail (setting battle_detail, app/battle_detail.h). Hooks only when asked for, and only all together.
+    // The draw setup can be preempted and resumed elsewhere, so the two values are written into guest RAM before
+    // it runs, never swapped back around the call: every later part of the frame reads the same ones.
+    struct Hooked
+    {
+        uint32_t address, end, hash;
+        PS2Runtime::RecompiledFunction replacement, original;
+    };
+
+    struct DetailState // game thread only
+    {
+        bool drawing = false; // this frame runs with the option
+        uint32_t mgr = 0, blocked = 0;
+        kessen3::detail::Frame frame;
+        // since the last log line
+        uint32_t frames = 0, maxSoldiers = 0, maxDetailSlots = 0, maxSlots = 0, maxList = 0, maxCapped = 0;
+        std::chrono::steady_clock::time_point next{};
+        bool said = false;
+    } g_detail;
+
+    void detailSetup(uint8_t *, R5900Context *, PS2Runtime *);
+    void detailSoldier(uint8_t *, R5900Context *, PS2Runtime *);
+    void detailFlipA(uint8_t *, R5900Context *, PS2Runtime *);
+    void detailFlipB(uint8_t *, R5900Context *, PS2Runtime *);
+    Hooked g_detailHooks[] = {
+        {0x0028C240u, 0x0028C3F8u, 0x06BFEA40u, detailSetup, nullptr},   // K3-ADDR-OK: figure draw setup, a0 = manager
+        {0x0028C550u, 0x0028CCACu, 0x1A7BE205u, detailSoldier, nullptr}, // K3-ADDR-OK: one soldier, a1; a2 = simple model
+        {0x0013C7E0u, 0x0013C8BCu, 0x91452B60u, detailFlipA, nullptr},   // K3-ADDR-OK: drawing list sent, a0 = render object
+        {0x0013C8C0u, 0x0013CC1Cu, 0x4E6D59F2u, detailFlipB, nullptr},   // K3-ADDR-OK: the other sender
+    };
+
+    void detailSetup(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t mgr = getRegU32(ctx, 4);
+        if (ctx->pc == g_detailHooks[0].address && guestRange(rdram, mgr, 0x78720u))
+        {
+            g_detail.mgr = mgr;
+            g_detail.drawing = kessen3::detail::prepare(rdram, mgr, g_detail.blocked != 0u);
+            if (g_detail.drawing && !g_detail.said)
+            {
+                g_detail.said = true;
+                std::cout << "[kessen3] battle detail: acting (first battle frame, 96 slots, detail threshold 1893)" << std::endl;
+            }
+        }
+        g_detailHooks[0].original(rdram, ctx, runtime);
+    }
+
+    void detailSoldier(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t soldier = getRegU32(ctx, 5);
+        if (ctx->pc == g_detailHooks[1].address && g_detail.drawing && getRegU32(ctx, 4) == g_detail.mgr &&
+            guestRange(rdram, soldier, 0x90u))
+        {
+            const bool simple = getRegU32(ctx, 6) != 0u;
+            const bool use = kessen3::detail::useSimple(rdram, soldier, simple, g_detail.frame);
+            if (use != simple)
+                ctx->r[6] = _mm_set_epi64x(0, use ? 1 : 0);
+        }
+        g_detailHooks[1].original(rdram, ctx, runtime);
+    }
+
+    // Before the list is sent: what this frame used of it, and of the slots.
+    void detailFrameEnd(uint8_t *rdram, uint32_t render)
+    {
+        using namespace kessen3::detail;
+        DetailState &d = g_detail;
+        if (d.blocked)
+            --d.blocked;
+        uint32_t used = 0, size = 0;
+        if (!guestRange(rdram, render, 0x10u) || !listUsed(rdram, render, used, size))
+            used = size = 0;
+        d.maxList = std::max(d.maxList, used);
+        if (size && used > size / 4u * kListTripQuarters)
+        {
+            if (!d.blocked)
+                std::cout << "[kessen3] battle detail: OFF for " << kBlockedPictures << " pictures, drawing list "
+                          << used / 1024u << " of " << size / 1024u << " KB" << std::endl;
+            d.blocked = kBlockedPictures;
+        }
+        if (d.drawing)
+        {
+            d.drawing = false;
+            const uint32_t pool = load32(rdram, d.mgr + kPoolPointers + 4u * (load32(rdram, d.mgr + kView) & 1u));
+            const uint32_t slots = guestRange(rdram, pool, 0x780ECu) ? load32(rdram, pool + kPoolUsed) : 0u;
+            ++d.frames;
+            d.maxSlots = std::max(d.maxSlots, slots);
+            d.maxSoldiers = std::max(d.maxSoldiers, d.frame.detailSoldiers);
+            d.maxDetailSlots = std::max(d.maxDetailSlots, d.frame.detailSlots);
+            d.maxCapped = std::max(d.maxCapped, d.frame.capped);
+        }
+        d.frame = {}; // the cap is per picture: however often it was set up, the count ends here
+        const auto now = std::chrono::steady_clock::now();
+        if (!d.frames || now < d.next)
+            return;
+        d.next = now + std::chrono::seconds(5);
+        const auto unix = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::cout << "[kessen3] battle detail: t=" << unix << " frames=" << d.frames << " detailed_soldiers_max=" << d.maxSoldiers
+                  << " detailed_slots_max=" << d.maxDetailSlots << " slots_used_max=" << d.maxSlots << "/96 capped_max=" << d.maxCapped
+                  << " list_kb_max=" << d.maxList / 1024u << std::endl;
+        d.frames = d.maxSoldiers = d.maxDetailSlots = d.maxSlots = d.maxList = d.maxCapped = 0;
+    }
+
+    void detailFlipA(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc == g_detailHooks[2].address)
+            detailFrameEnd(rdram, getRegU32(ctx, 4));
+        g_detailHooks[2].original(rdram, ctx, runtime);
+    }
+
+    void detailFlipB(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc == g_detailHooks[3].address)
+            detailFrameEnd(rdram, getRegU32(ctx, 4));
+        g_detailHooks[3].original(rdram, ctx, runtime);
+    }
+
+    bool switchedOn(const char *name)
+    {
+        const char *v = std::getenv(name);
+        return v && std::strcmp(v, "1") == 0;
+    }
+
+    void installBattleDetail(PS2Runtime &runtime)
+    {
+        if (!switchedOn("K3_BATTLE_DETAIL")) // setting battle_detail
+            return;
+        bool ok = true;
+        for (Hooked &h : g_detailHooks)
+        {
+            h.original = codeMatches(runtime, h.address, h.end, h.hash) && runtime.hasFunction(h.address)
+                             ? runtime.lookupFunction(h.address)
+                             : nullptr;
+            ok = ok && h.original;
+        }
+        size_t installed = 0;
+        for (Hooked &h : g_detailHooks)
+        {
+            ok = ok && runtime.replaceFunction(h.address, h.replacement);
+            installed += ok ? 1 : 0;
+        }
+        if (!ok) // all or none: the raised values without the cap and the frame end would be unguarded
+            for (size_t i = 0; i < installed; ++i)
+                runtime.replaceFunction(g_detailHooks[i].address, g_detailHooks[i].original);
+        std::cout << "[kessen3] battle detail: " << (ok ? "installed" : "NOT installed (code does not match)") << std::endl;
+    }
+
+    // Soft shadows (setting soft_shadows, app/soft_shadow.h): the blob and its size are put in place each time the
+    // game sets up its shadow drawing, so a reload of the texture is covered.
+    constexpr uint32_t kShadowSetup = 0x00290290u;     // K3-ADDR-OK
+    constexpr uint32_t kShadowSetupEnd = 0x002904B8u;  // K3-ADDR-OK
+    constexpr uint32_t kShadowSetupHash = 0x5D83100Fu; // FNV-1a of the boot ELF's function
+    PS2Runtime::RecompiledFunction g_shadowOriginal = nullptr;
+
+    void shadowSetup(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc == kShadowSetup)
+        {
+            static uint32_t ourHash = 0;
+            static bool saidBlob = false, saidOther = false;
+            const kessen3::shadow::Result r = kessen3::shadow::writeBlob(rdram, ourHash);
+            const bool sizes = r != kessen3::shadow::Result::NotTheBlob && kessen3::shadow::writeSizes(rdram);
+            if (r == kessen3::shadow::Result::Written && !saidBlob)
+            {
+                saidBlob = true;
+                std::cout << "[kessen3] soft shadows: acting (blob replaced, larger size " << (sizes ? "set" : "NOT set") << ")" << std::endl;
+            }
+            if (r == kessen3::shadow::Result::NotTheBlob)
+                kessen3::shadow::restoreSizes(rdram); // another texture there: not our larger patch under it
+            if (r == kessen3::shadow::Result::NotTheBlob && !saidOther)
+            {
+                saidOther = true;
+                std::cout << "[kessen3] soft shadows: the shadow texture is not the expected one; left as it is" << std::endl;
+            }
+        }
+        g_shadowOriginal(rdram, ctx, runtime);
+    }
+
+    void installSoftShadows(PS2Runtime &runtime)
+    {
+        if (!switchedOn("K3_SOFT_SHADOWS")) // setting soft_shadows
+            return;
+        const bool match = codeMatches(runtime, kShadowSetup, kShadowSetupEnd, kShadowSetupHash);
+        g_shadowOriginal = match && runtime.hasFunction(kShadowSetup) ? runtime.lookupFunction(kShadowSetup) : nullptr;
+        const bool ok = g_shadowOriginal && runtime.replaceFunction(kShadowSetup, shadowSetup);
+        std::cout << "[kessen3] soft shadows: " << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
+    }
+
     struct Override
     {
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
     // Overrides are added only with the run evidence that found the need (docs/plan.md). Three so far, plus the
-    // two widescreen ones above (installed only when asked for).
-    constexpr size_t kOverrideCount = 5; // three always, plus the two widescreen ones
-    static_assert(kOverrideCount == 5, "update this count and docs/plan.md when adding an override");
+    // two widescreen ones above, battle detail and soft shadows (all installed only when asked for).
+    constexpr size_t kOverrideCount = 8; // call sites: three always, two widescreen, soft shadows, battle detail (install loop, rollback)
+    static_assert(kOverrideCount == 8, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
@@ -224,6 +413,8 @@ namespace
         installIopHeapFree(runtime);
         installWidescreen(runtime);
         installGroundOrder(runtime);
+        installBattleDetail(runtime);
+        installSoftShadows(runtime);
     }
 }
 

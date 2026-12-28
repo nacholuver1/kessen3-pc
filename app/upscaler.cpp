@@ -6,6 +6,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <vector>
 #include <windows.h>
 
 #include <cstdio>
@@ -48,6 +49,25 @@ namespace kessen2
 
     bool upscalerGet(std::string &why)
     {
+        why.clear();
+        // Both making steps may run at once and share the folder: one installs, the other waits and then finds it whole.
+        // (A step that is stopped while installing leaves the mutex abandoned, which the next wait takes over.)
+        struct Lock
+        {
+            HANDLE h = CreateMutexW(nullptr, FALSE, L"Global\\Kessen3-realesrgan-install");
+            bool held = false;
+            Lock()
+            {
+                const DWORD w = h ? WaitForSingleObject(h, INFINITE) : WAIT_FAILED;
+                held = w == WAIT_OBJECT_0 || w == WAIT_ABANDONED;
+            }
+            ~Lock() { if (held) ReleaseMutex(h); if (h) CloseHandle(h); }
+        } lock;
+        if (!lock.held)
+        {
+            why = "Could not get ready to install Real-ESRGAN. Close Kessen III and try again.";
+            return false;
+        }
         if (complete(toolDir()))
             return true;
         // Unpacked beside the real folder and renamed into place whole: a stopped run leaves nothing that looks installed.
@@ -55,6 +75,19 @@ namespace kessen2
         const std::wstring own = L"realesrgan." + std::to_wstring(GetCurrentProcessId());
         const fs::path tools = toolDir().parent_path(), zip = tools / (own + L".zip"), part = tools / (own + L".part");
         fs::create_directories(tools, ec);
+        // What a stopped install left under another process's name; nobody else is installing while we hold the lock.
+        std::vector<fs::path> leftovers;
+        for (fs::directory_iterator it(tools, ec), end; !ec && it != end; it.increment(ec))
+        {
+            const std::wstring ext = it->path().extension().wstring();
+            // Only our own form, realesrgan.<process id>.zip or .part: whatever else is there is not ours to delete.
+            const std::wstring id = it->path().stem().extension().wstring();
+            const bool numbered = id.size() > 1 && id.find_first_not_of(L"0123456789", 1) == std::wstring::npos;
+            if (it->path().stem().stem() == L"realesrgan" && numbered && (ext == L".zip" || ext == L".part"))
+                leftovers.push_back(it->path());
+        }
+        for (const fs::path &p : leftovers)
+            fs::remove_all(p, ec);
         std::string err;
         FetchOptions fo;
         fo.maxBytes = 200ull << 20; // the real file is 45 MB

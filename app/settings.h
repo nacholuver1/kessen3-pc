@@ -42,6 +42,10 @@ namespace kessen2
         DisplayMode display = DisplayMode::Windowed;
         int resWidth = 0, resHeight = 0;          // Fullscreen: the display mode; Windowed: the window. 0 = desktop
         int upscale = 1;                          // internal resolution, 1..8 x native
+        // Picture options of the window's own draw (app/picture_fx.h); the defaults change nothing.
+        std::string tvLook = "off";               // off, scanlines, diagonal, triangular, wave, crt
+        std::string pictureScaling = "smooth";    // smooth, sharp, pixels
+        int brightness = 50, contrast = 50, saturation = 50; // 0..100, 50 = as the game draws it
         std::string renderer = "d3d11";           // d3d11, d3d12, vulkan
         std::string antiAliasing = "off";         // off, fxaa, smaa
         std::string textureFilter = "ps2";        // ps2, forced, forced_sprites, nearest
@@ -59,6 +63,8 @@ namespace kessen2
         std::string movies = "4:3";               // pre-rendered movies: 4:3 (black bars) or zoom (fill the width, top and bottom cut)
         bool aiMovies = false;                    // draw the AI-upscaled copies (movies\ai, made by --make-ai-movies)
         bool hdTextures = false;                  // 4x textures upscaled on this PC (made by --make-hd-textures)
+        bool battleDetail = false;                // experimental: detailed soldiers farther out, 96 3D slots in battle (app/battle_detail.h)
+        bool softShadows = false;                 // a smoother, slightly larger blob shadow (app/soft_shadow.h)
         std::string voice = "english";            // english, japanese (voices from the player's Japanese disc)
         std::string iso;                          // the US disc image the player chose (picker); empty = search beside the program
         std::string japaneseDisc;                 // the Japanese disc image; empty = "Kessen III (Japan).iso" beside the US one
@@ -69,12 +75,12 @@ namespace kessen2
         bool vsync = false;                       // the window waits for the monitor's refresh (against tearing)
         bool smooth60 = false;                   // in-between pictures: 60 on screen while the game still runs at 30
         bool rumble = false;
-        std::string buttonIcons = "original";      // button pictures: auto (by controller), playstation, xbox, original
-        std::string menuFont = "original";          // dialog and prompt text: sharp (redrawn), original
+        std::string buttonIcons = "auto";          // button pictures: auto (by controller), playstation, xbox, original
+        std::string menuFont = "sharp";             // dialog and prompt text: sharp (redrawn), original
         std::string battleHud = "original";       // battle HUD: ai (lettering redrawn, frames upscaled here), sharp, original
         bool checkUpdates = false;                // ask GitHub for a newer release at start (off under RecompLauncher)
         bool cardBackup = false;                  // copy the memory card to backups\ at each start (last 5 kept)
-        bool launcher = false;                    // show the launcher at start
+        bool launcher = true;                     // show the launcher (app/launcher.cpp) at a normal start
         std::array<int, kInCount> keys{};         // raylib KeyboardKey per input, 0 = none
         std::array<int, kPadButtonInputs> pad{};  // raylib GamepadButton per PS2 button, 0 = none
         bool mouse = false;                       // the mouse as a controller (click captures, F2 releases)

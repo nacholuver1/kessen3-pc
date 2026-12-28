@@ -1,0 +1,170 @@
+diff --git a/pcsx2/GS/Renderers/HW/GSTextureCache.cpp b/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
+index bf4998b..28d7fc6 100644
+--- a/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
++++ b/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
+@@ -7197,16 +7197,20 @@ GSTextureCache::Source* GSTextureCache::CreateMergedSource(GIFRegTEX0 TEX0, GIFR
+ // This really needs a better home...
+ extern bool FMVstarted;
+ 
+-// Kessen II PC: the game's button pictures are one 512x128 paletted sheet; kzgs redraws it 4x larger with sharp
+-// PlayStation or Xbox icons (external/kzgs/src/kz_button_icons.cpp).
++// Kessen III: the game's buttons are a row of its menu sheet and one 32x32 Cross picture; kzgs draws them anew, 4x
++// larger, as PlayStation or Xbox buttons (external/kzgs/src/kz_button_icons.cpp).
+ int KzButtonIconStyle();
+-bool KzIsButtonSheet(u64 tex_hash);
++bool KzIsButtonSheet(u64 row_hash);
++bool KzIsCrossButton(u64 tex_hash);
+ void kzDrawButtonSheet(const u32* src, int src_pitch, u32* dst, int style);
++void kzDrawCrossButton(const u32* src, int src_pitch, u32* dst, int style);
+ 
+ // Kessen II PC: the dialog and prompt font is one 512x128 sheet too; kzgs redraws it 4x larger with smooth letters
+ // (external/kzgs/src/kz_menu_font.cpp).
+ bool KzMenuFontSharp();
+-bool KzIsFontSheet(u64 tex_hash);
++bool KzIsFontSheet(u64 row_hash);
++bool KzIsWordSheet(u64 part_hash);
++void kzDrawWordSheet(const u32* src, int src_pitch, u32* dst);
+ void kzDrawFontSheet(const u32* src, int src_pitch, u32* dst);
+ 
+ // Kessen II PC: the battle HUD's sheet and the generals' name sheets, drawn 4x larger (external/kzgs/src/kz_hud.cpp).
+@@ -7224,16 +7228,26 @@ bool KzDrawSpriteSheet(u64 tex_hash, const u32* clut, u32* dst);
+ 
+ static GSTextureCache::HashType HashShortTexture(const GIFRegTEX0& TEX0); // Kessen III: below
+ 
++static GSTextureCache::HashType HashTexturePart(const GIFRegTEX0& TEX0, const GSVector4i& rect, u8* scratch); // Kessen III: below
++
+ GSTextureCache::HashCacheEntry* GSTextureCache::LookupHashCache(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, bool& paltex, const u32* clut, const GSVector2i* lod, SourceRegion region)
+ {
++	// Kessen III: the menu sheet (buttons), the Cross picture and the letter sheet, told apart by size and format,
++	// then by the part that names them.
+ 	const int icons = KzButtonIconStyle();
+-	if (icons != 0 && !GSConfig.DumpReplaceableTextures && TEX0.PSM == PSMT4 && TEX0.TW == 9 && TEX0.TH == 7 && clut && !region.HasX() && !region.HasY() &&
++	const bool k3_menu = icons != 0 && (TEX0.PSM == PSMT8H || TEX0.PSM == PSMT8) && TEX0.TW == 10 && TEX0.TH == 9;
++	const bool k3_cross = icons != 0 && TEX0.PSM == PSMT4 && TEX0.TW == 5 && TEX0.TH == 5;
++	const bool k3_font = KzMenuFontSharp() && TEX0.PSM == PSMT4 && TEX0.TW == 8 && TEX0.TH == 9;
++	const bool k3_words = KzMenuFontSharp() && TEX0.PSM == PSMT8 && TEX0.TW == 8 && TEX0.TH == 9;
++	if ((k3_menu || k3_cross || k3_font || k3_words) && !GSConfig.DumpReplaceableTextures && clut && !region.HasX() && !region.HasY() &&
+ 		!g_gs_renderer->m_mem.m_clut.GetGPUTexture()) // a palette drawn by the GPU: the game's own path
+ 	{
+-		HashCacheKey key{HashCacheKey::Create(TEX0, TEXA, clut, lod, region)};
+-		if (KzIsButtonSheet(key.TEX0Hash))
++		const GSVector4i part = k3_menu ? GSVector4i(256, 416, 640, 448) : k3_cross ? GSVector4i(0, 0, 32, 32) : k3_words ? GSVector4i(0, 352, 208, 512) : GSVector4i(0, 256, 256, 400);
++		const u64 name = HashTexturePart(TEX0, part, s_unswizzle_buffer);
++		if (k3_menu ? KzIsButtonSheet(name) : k3_cross ? KzIsCrossButton(name) : k3_words ? KzIsWordSheet(name) : KzIsFontSheet(name))
+ 		{
+-			key.TEXA.U64 = static_cast<u64>(icons); // unused for paletted textures: keeps the styles apart
++			HashCacheKey key{HashCacheKey::Create(TEX0, TEXA, clut, lod, region)};
++			key.TEXA.U64 = (k3_font || k3_words) ? 3 : static_cast<u64>(icons); // unused for paletted textures: apart from the game's own
+ 			if (auto it = m_hash_cache.find(key); it != m_hash_cache.end())
+ 			{
+ 				paltex = false;
+@@ -7241,62 +7255,43 @@ GSTextureCache::HashCacheEntry* GSTextureCache::LookupHashCache(const GIFRegTEX0
+ 				return &it->second;
+ 			}
+ 
+-			constexpr int w = 512, h = 128, scale = 4;
+-			constexpr u32 pitch = w * sizeof(u32);
++			const int w = 1 << TEX0.TW, h = 1 << TEX0.TH, scale = 4;
++			const u32 pitch = w * sizeof(u32);
+ 			const GSOffset off(g_gs_renderer->m_mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM));
+ 			GSLocalMemory::m_psm[TEX0.PSM].rtx(g_gs_renderer->m_mem, off, GSVector4i(0, 0, w, h), s_unswizzle_buffer, pitch, TEXA);
+ 			const std::pair<u8, u8> alpha_minmax = GSGetRGBA8AlphaMinMax(s_unswizzle_buffer, w, h, pitch);
+ 
+ 			const auto build_start = std::chrono::steady_clock::now();
+-			static std::vector<u32> sheet(static_cast<size_t>(w * scale) * (h * scale)); // GS thread only; fully rewritten
+-			kzDrawButtonSheet(reinterpret_cast<const u32*>(s_unswizzle_buffer), w, sheet.data(), icons);
+-
+-			GSTexture* tex = g_gs_device->CreateTexture(w * scale, h * scale, 1, GSTexture::Format::Color);
+-			if (tex && tex->Update(GSVector4i(0, 0, w * scale, h * scale), sheet.data(), w * scale * sizeof(u32), 0))
+-			{
+-				paltex = false;
+-				const HashCacheEntry entry{tex, 1u, 0u, {0u, alpha_minmax.second}, true, true};
+-				std::fprintf(stderr, "[icons] build frame=%llu palette=%016llx ms=%.1f\n",
+-					static_cast<unsigned long long>(g_perfmon.GetFrame()), static_cast<unsigned long long>(key.CLUTHash),
+-					std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - build_start).count());
+-				m_hash_cache_replacement_memory_usage += tex->GetMemUsage();
+-				return &m_hash_cache.emplace(key, entry).first->second;
+-			}
+-			if (tex)
+-				g_gs_device->Recycle(tex);
+-		}
+-	}
+-
+-	if (KzMenuFontSharp() && !GSConfig.DumpReplaceableTextures && TEX0.PSM == PSMT4 && TEX0.TW == 9 && TEX0.TH == 7 && clut && !region.HasX() && !region.HasY() &&
+-		!g_gs_renderer->m_mem.m_clut.GetGPUTexture())
+-	{
+-		HashCacheKey key{HashCacheKey::Create(TEX0, TEXA, clut, lod, region)};
+-		if (KzIsFontSheet(key.TEX0Hash))
+-		{
+-			key.TEXA.U64 = 3; // unused for paletted textures: apart from the game's own and from the icon styles
+-			if (auto it = m_hash_cache.find(key); it != m_hash_cache.end())
+-			{
+-				paltex = false;
+-				it->second.refcount++;
+-				return &it->second;
++			// The menu sheet takes over 100 ms to draw and leaves the texture cache between screens: the last one is kept
++			// (32 MB) for when the same sheet and palette come back. Named by the whole texture, not only the named part.
++			static std::vector<u32> kept_menu;
++			static HashCacheKey kept_key;
++			const bool kept = k3_menu && !kept_menu.empty() && kept_key == key;
++			std::vector<u32> drawn(kept ? 0 : static_cast<size_t>(w * scale) * (h * scale));
++			std::vector<u32>& sheet = k3_menu ? kept_menu : drawn;
++			const u32* src = reinterpret_cast<const u32*>(s_unswizzle_buffer);
++			if (!kept)
++			{
++				if (k3_menu)
++				{
++					drawn.swap(kept_menu);
++					kzDrawButtonSheet(src, w, sheet.data(), icons);
++					kept_key = key;
++				}
++				else if (k3_cross)
++					kzDrawCrossButton(src, w, sheet.data(), icons);
++				else if (k3_words)
++					kzDrawWordSheet(src, w, sheet.data());
++				else
++					kzDrawFontSheet(src, w, sheet.data());
+ 			}
+ 
+-			constexpr int w = 512, h = 128, scale = 4;
+-			constexpr u32 pitch = w * sizeof(u32);
+-			const GSOffset off(g_gs_renderer->m_mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM));
+-			GSLocalMemory::m_psm[TEX0.PSM].rtx(g_gs_renderer->m_mem, off, GSVector4i(0, 0, w, h), s_unswizzle_buffer, pitch, TEXA);
+-			const std::pair<u8, u8> alpha_minmax = GSGetRGBA8AlphaMinMax(s_unswizzle_buffer, w, h, pitch);
+-
+-			const auto build_start = std::chrono::steady_clock::now();
+-			static std::vector<u32> sheet(static_cast<size_t>(w * scale) * (h * scale)); // GS thread only; fully rewritten
+-			kzDrawFontSheet(reinterpret_cast<const u32*>(s_unswizzle_buffer), w, sheet.data());
+-
+ 			GSTexture* tex = g_gs_device->CreateTexture(w * scale, h * scale, 1, GSTexture::Format::Color);
+ 			if (tex && tex->Update(GSVector4i(0, 0, w * scale, h * scale), sheet.data(), w * scale * sizeof(u32), 0))
+ 			{
+ 				paltex = false;
+ 				const HashCacheEntry entry{tex, 1u, 0u, {0u, alpha_minmax.second}, true, true};
+-				std::fprintf(stderr, "[font] build frame=%llu palette=%016llx ms=%.1f\n",
++				std::fprintf(stderr, "[%s] build frame=%llu palette=%016llx ms=%.1f\n", k3_font ? "font" : k3_words ? "words" : "icons",
+ 					static_cast<unsigned long long>(g_perfmon.GetFrame()), static_cast<unsigned long long>(key.CLUTHash),
+ 					std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - build_start).count());
+ 				m_hash_cache_replacement_memory_usage += tex->GetMemUsage();
+@@ -9475,6 +9470,21 @@ static GSTextureCache::HashType HashShortTexture(const GIFRegTEX0& TEX0)
+ 	return FinishBlockHash(hash_st);
+ }
+ 
++// Kessen III: a hash of the indices of one part of a paletted texture, so that whatever else video memory holds
++// around it does not change the name. `scratch` takes the indices, one byte each.
++static GSTextureCache::HashType HashTexturePart(const GIFRegTEX0& TEX0, const GSVector4i& rect, u8* scratch)
++{
++	const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[TEX0.PSM];
++	GSLocalMemory& mem = g_gs_renderer->m_mem;
++	const GSOffset off = mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM);
++	const int pitch = rect.width();
++	psm.rtxP(mem, off, rect, scratch, pitch, GIFRegTEXA{});
++	BlockHashState hash_st;
++	BlockHashReset(hash_st);
++	BlockHashAccumulate(hash_st, scratch, static_cast<u32>(pitch * rect.height()));
++	return FinishBlockHash(hash_st);
++}
++
+ static void HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTextureCache::SourceRegion region, BlockHashState& hash_st, u8* temp)
+ {
+ 	const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[TEX0.PSM];

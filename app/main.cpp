@@ -1,12 +1,14 @@
 // Kessen III PC: entry point. A normal start needs only the player's disc image: it is found (or picked), the boot
 // program and drivers are copied out of it into game\disc, and in an unpacked release (compiler\ present) the game
 // code is built into game\code on the first start (app/first_start_build.cpp). A developer build uses the DLL made by
-// tools/build_game_clang.py. No launcher or updater yet (docs/port-stage1.md lists what was left out).
+// tools/build_game_clang.py. A normal start opens the launcher (app/launcher.cpp) first.
+// No updater yet (docs/port-stage1.md lists what was left out).
 // Adapted from Kessen I's and Kessen II's main.cpp.
 //
 //   kessen3 [--iso <disc.iso>] [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup]
 //           [--probe LIST] [--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu (default pcsx2)] [--spu2 toolkit|pcsx2]
 //           [--input SCRIPT] [--record FILE] [--replay FILE] [--shots-dir DIR [--shot-every N]] [--selftest]
+//           [--launcher | --no-launcher]     (test runs never show the launcher, whatever these or the file say)
 //           [--<setting> VALUE]  (kSettingFlags below; this run only)
 //   kessen3 --build-game-code --iso <disc.iso>    builds game\code from the disc (release folders only), then exits
 //   kessen3 --make-hd-textures --iso <disc.iso>   makes the sharper textures (app/hd_textures.h), then exits; the game does not start
@@ -30,6 +32,7 @@
 #include "input_record.h"
 #include "input_script.h"
 #include "kessen2_overrides.h"
+#include "launcher.h"
 #include "perf_split.h"
 #include "player.h"
 #include "probes.h"
@@ -90,6 +93,7 @@ namespace
         int shotEvery = 10;
         bool replay = false;
         bool spu2Set = false;
+        int launcher = -1; // -1 as the settings say, 0 --no-launcher, 1 --launcher
         std::vector<std::string> overrides; // "name = value" lines, on top of kessen3.ini
     };
 
@@ -97,7 +101,8 @@ namespace
     const char *const kSettingFlags[] = {
         "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
         "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
-        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d", "--hd-textures", "--ai-movies"};
+        "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d", "--hd-textures", "--ai-movies", "--movies",
+        "--tv-look", "--picture-scaling", "--brightness", "--contrast", "--saturation", "--battle-detail", "--soft-shadows"};
 
     struct WideArgs
     {
@@ -159,6 +164,8 @@ namespace
                 opt.hostCatchUp = false;
             else if (a == "--selftest")
                 opt.selfTest = true;
+            else if (a == "--launcher" || a == "--no-launcher")
+                opt.launcher = a == "--launcher" ? 1 : 0;
             else if (a == "--build-game-code")
                 opt.buildGameCode = true;
             else if (a == "--make-ai-movies")
@@ -249,7 +256,7 @@ namespace
                 std::cerr << "[kessen3] unknown argument " << a
                           << "\nusage: kessen3 [--iso <disc.iso>] [--elf <SLUS_211.19>] [--seconds N] [--no-idle-skip] [--no-host-catchup] [--probe LIST] "
                              "[--vu1 microvu|pcsx2interp|interp] [--gs pcsx2|cpu] [--spu2 toolkit|pcsx2] [--input SCRIPT] [--record FILE] [--replay FILE] "
-                             "[--shots-dir <folder> [--shot-every N]] [--selftest] | --build-game-code --iso <disc.iso> | --make-hd-textures --iso <disc.iso> | --make-ai-movies --iso <disc.iso>\nsettings for this run:";
+                             "[--shots-dir <folder> [--shot-every N]] [--selftest] [--launcher|--no-launcher] | --build-game-code --iso <disc.iso> | --make-hd-textures --iso <disc.iso> | --make-ai-movies --iso <disc.iso>\nsettings for this run:";
                 for (const char *f : kSettingFlags)
                     std::cerr << " " << f;
                 std::cerr << "\n(--wide-2d is not working yet on this game)\n";
@@ -525,9 +532,35 @@ int main(int argc, char *argv[])
         ++e;
     }
 
-    kessen2::Settings s = kessen2::loadSettings(!testRun, opt.overrides);
-    // Kessen II features keyed to its game addresses or textures stay off, whatever the file says.
-    s.buttonIcons = s.menuFont = s.battleHud = "original";
+    // The launcher: a player's start only, never a test run. It edits the file's own settings; this run's command-line
+    // overrides are applied afterwards, by the load below, and are never saved by it.
+    std::vector<std::string> unsavedLines; // the launcher's choices, when the file could not take them
+    if (playerMode && opt.launcher != 0)
+    {
+        kessen2::Settings saved = kessen2::loadSettings();
+        bool unsaved = false;
+        if ((opt.launcher == 1 || saved.launcher) &&
+            !kessen2::runLauncher(saved, opt.iso, !opt.overrides.empty() || opt.spu2Set, unsaved))
+        {
+            std::cout << "[kessen3] launcher: quit" << std::endl;
+            std::cout.flush();
+            kessen2::asyncLogFinish();
+            return 0;
+        }
+        if (unsaved)
+        {
+            std::cout << "[kessen3] WARNING: the settings could not be saved; this run uses them as chosen" << std::endl;
+            std::istringstream text(kessen2::settingsText(saved));
+            for (std::string line; std::getline(text, line);)
+                unsavedLines.push_back(line);
+            unsavedLines.insert(unsavedLines.end(), opt.overrides.begin(), opt.overrides.end());
+        }
+    }
+
+    kessen2::Settings s = unsavedLines.empty() ? kessen2::loadSettings(!testRun, opt.overrides)
+                                               : kessen2::loadSettings(false, unsavedLines);
+    // Kessen II's redrawn battle HUD is keyed to its textures: it stays off, whatever the file says.
+    s.battleHud = "original";
     kessen2::activeSettings() = s;
     // Sharper textures: the setting alone decides, and only a pack made to the end is used.
     const bool hdMade = s.hdTextures && kessen2::hdTexturesMade();
@@ -549,6 +582,8 @@ int main(int argc, char *argv[])
     setEnv(s.textureFilter != d.textureFilter, "K2_GS_FILTER", s.textureFilter);
     setEnv(s.anisotropy != d.anisotropy, "K2_GS_ANISO", std::to_string(s.anisotropy));
     setEnv(s.edgeAA, "K2_GS_EDGEAA", "1");
+    setEnv(s.battleDetail, "K3_BATTLE_DETAIL", "1"); // read when the game's overrides are installed
+    setEnv(s.softShadows, "K3_SOFT_SHADOWS", "1");
     setEnv(s.sharpening, "K2_GS_SHARPEN", "1");
     setEnv(s.presentNewOnly, "PS2X_PRESENT_NEW_ONLY", "1");
     setEnv(s.diagnostics, "PS2X_PERF_LOG", "1"); // early_env.cpp has already done this for the parts that read it at load

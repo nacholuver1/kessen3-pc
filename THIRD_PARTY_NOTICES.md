@@ -17,6 +17,9 @@ release each belongs to and where the text came from). The platform layer (`app/
 - **PCSX2** (https://github.com/PCSX2/pcsx2, GPL-3.0+): the GS, VU and SPU2 sources they compile. The PCSX2 files and kzgs here are Kessen II PC's copies
   (Kessen I PC's texture-cache and HUD hooks are not used). The executable contains PCSX2 code, which is one more
   reason this project is GPL-3.0.
+- The old TV looks and colour controls (`app/picture_fx.cpp`) are PCSX2's `present.fx` and `shadeboost.fx` shaders
+  (PCSX2 Dev Team, GPL-3.0+) rewritten in GLSL; the CRT screen look is Timothy Lottes' public-domain CRT shader as
+  PCSX2 carries it.
 - **SMAA** (inside kzgs), by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez: MIT.
 - PCSX2's bundled third-party code and its Windows dependency bundle (fmt, fast_float, imgui, xbyak, zstd, libpng, zlib,
   libwebp, libjpeg-turbo, DXC, shaderc, ...): each under its own licence (texts in `licenses`).

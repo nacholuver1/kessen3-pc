@@ -1247,3 +1247,56 @@ drawn over the game picture. The earlier centred placement ended at 392. Fix: cl
 kessen3.exe only, Codex "No issues" (work\codex\subs.md), play copy updated. NOT yet seen in game. Not examined:
 subtitles over 640x448 AI movies (the overlay covers the whole frame there).
 The user decided on 12-28 to continue toward the beta.
+
+**Launcher (user, 12-28: "make a launcher and add all of the graphic and display options we normally do").** Ported
+from Kessen II (app/launcher.*, launcher_step.*); setting `launcher` now defaults to on (test runs never show it).
+Codex: 3 rounds, "No issues" (work\codex\launcher-r1..r3.md). Built (exe only). NOT yet opened or seen; play copy
+not updated; not committed. Open: recomplauncher.json passes no --no-launcher.
+
+**Picture options (user, 12-28: "do / study all except save states").** Old TV looks, brightness/contrast/saturation,
+scaling style: one shader on the window's draw (app/picture_fx.*; hook ps2SetPresentDrawHooks in the fork, needs its own
+commit there). Neutral by default, then nothing loads. Offline check work\fx-test passes; Codex 4 rounds, "No issues"
+(work\codex\fx-r1..r4.md). NOT seen in the running game, play copy not updated, not committed. Red-letter compatibility
+fixes: waiting for an F9 capture of a tutorial page. Draw distance / shadows / 60 fps study: running.
+
+**Detail study done (12-28): docs/detail-study-2026-12-28.md.** Ranked: detailed soldiers + 96 slots as one option; a 60 fps experiment only if wanted; then ground cap and draw distance. Nothing tried in the game. Building it: awaiting the user.
+
+**Battle detail and soft shadows built (12-28), both off by default; not tried in the game.** Runtime hooks and data
+words only, no config change, no game-code rebuild (app/battle_detail.h, app/soft_shadow.h, hooks in
+app/k3_overrides.cpp; offline test work/detail_test.cpp on 16 captures: passed).
+Pass criteria, written before any run. Same save, the large first battle, at least 5 minutes of fighting and one
+cutscene, extras otherwise as the user normally plays, `battle_detail = on`:
+1. Log has "battle detail: installed" and "acting"; over the session detailed_soldiers_max >= 10 and
+   slots_used_max > 58 (the option really acted; if the battle never holds more than 29 riders' worth, record that
+   the slot half was not exercised).
+2. No "OFF for" line; list_kb_max under 768; detailed_slots_max <= 48; slots_used_max <= 96.
+3. No crash or hang; no 5 s window with guest_vps under 59 that the same spot with the option off does not have;
+   longest VU1 send under 25 ms where the perf log gives it.
+4. By eye: no broken, stretched or missing limbs, horses or riders; cutscenes look as with the option off; no other
+   drawing damaged (ground, names, HUD).
+5. A second start with the option off: no "battle detail" line at all.
+`soft_shadows = on` (its own session or after the above): log has "soft shadows: acting (blob replaced, larger size
+set)"; shadows are round, centred, with no square edge or clipped border for foot and riders; nothing else changes
+colour or shape. Whether it looks better is the user's call from a screenshot pair.
+
+**Battle detail + soft shadows built (user, 12-28).** Codex 4 rounds, "No issues" (work\codex\detail-r1..r4.md; one finding rejected with the code: soldiers the game forces detailed cannot be downgraded). work\detail_test.exe passes. Never run in the game; play copy not updated; not committed. Pass criteria: above.
+
+Play copy updated 12-28 (user: "Yes, add it"): kessen3.exe 35B9D807..., recomplauncher.json; DLLs unchanged. Previous files: work\before-detail. Waiting for the play session.
+
+**Launcher full review (user asked, 12-28).** 21 findings fixed, then follow-ups; Codex rounds 1-6 end "No issues" (work\codex\launcher-full-r1..r6.md; handle-inheritance point rejected: both steps are started from the UI thread only). Play copy updated (previous exe: work\before-launcher-fix-play). Not seen on screen.
+
+**Opus review of launcher and input (user asked, 12-28).** Fixed: Fullscreen + VSync dropped to a window (player.cpp); launcher log level left at warnings; launcher MSAA carried into the game window; leftover Real-ESRGAN downloads. Codex "No issues" (work\codex\opus-fix-r3.md). Still open: recomplauncher.json lacks --no-launcher (beta chore, with its settings rows); logSystemInfo() has no caller. Play copy updated. Not seen on screen.
+
+**Fable methodology review (user asked, 12-28).** Verdict: the planned single extras session cannot support a release. Accepted: test what ships first (defaults, from today's zip, clean folder); extras one at a time against an off control; unattended default-settings replays vs the 12-27 final build; feature freeze after 12-28; commit the work; README statements are stale; battle detail/soft shadows/TV looks leave the launcher unless seen working; one-PC coverage stated in the README. Already done, rejected as open: the 8x row sticking (fixed today). Proposed to the user; nothing of it started yet.
+
+User on 12-28: "naw, i disagree with fable." The revised plan is not adopted; the single play session with extras on, as proposed before, stands.
+
+Paperwork 12-28 while the user was away: README-release and work\release\release-notes.md updated (two battles played, save load works); recomplauncher.json: --no-launcher, settings rows, exit codes, saves, logs (previous: work\release\recomplauncher.before.json). Not checked in RecompLauncher developer tools; not built or copied.
+
+**Speed check, standard settings (12-28; user: "You can run whatever you need"). Written before the runs.** work\speed.ps1: old (work\before-launcher exe, the morning build) and new exe, two runs each in turn, same replay and card. PASS for new: every guest_vps window after the first >= 59.0 or no lower than old's lowest; audio under-runs no more than old; median game_fps within 0.5 of old; highest max_late_ms within 5 ms of old.
+
+Speed result (12-28 09:30-09:44): PASS on all four criteria (old/new: vps min 59.8-59.9, 0 under-runs, game_fps median 30.0, max_late 25.0/10.7 old, 18.9/14.1 new). Launcher pages seen on screen (main, Graphics, Keyboard): nothing clipped.
+**Fault 3 (blank Yes/No, button icon) appeared in new-a at STANDARD settings** (D:\k3-work\speed-new-a, shot at 131 s); new-b and both old runs fine.
+**Repeat test, written before the runs:** 4 old + 4 new, alternating, --seconds 140, same replay. Read-out: the prompt picture at about 131 s, blank or not. Old blank at all = not from today's changes. Only new blank = today's changes are suspect (not proof at this count).
+
+Repeat result (09:45-10:04): blank Yes/No in new-r3 only. Totals at standard settings: new 2 of 6 (new-a, new-r3), old (morning exe) 0 of 6. Too few to say today's changes cause it or raise it; the fault predates them (seen 12-27 with extras). In new-a it lasted to the end of the run (button icon still blank at 211 s). Cause unknown; README and release notes updated. Scratch runs: D:\k3-work\speed-*.

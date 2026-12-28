@@ -1,14 +1,17 @@
-// Redrawn controller button icons for Kessen II's icon sheet. Our own shapes and lettering; no game art.
+// Redrawn controller buttons for Kessen III. Our own shapes and lettering; no game art.
 // SPDX-License-Identifier: GPL-3.0+
 #pragma once
 
 #include <cstdint>
 
-// The game keeps every button picture on one 512x128 paletted sheet (PCSX2 texture hash below), together with some
-// banner art and a dial, and draws it with several palettes. The replacement is 4 times larger: the sheet's own pixels
-// (each repeated) everywhere, except the icon rectangles, which are drawn anew in the colours the current palette gives them.
-constexpr uint64_t kKzIconSheetHash = 0x202ae47d70f6f833ull;
-constexpr int kKzIconSheetWidth = 512, kKzIconSheetHeight = 128, kKzIconScale = 4;
+// Kessen III keeps its buttons in one row of the menu sheet (1024x512, 256 colours in the alpha plane) and keeps one
+// larger Cross button of its own (32x32, the "go on" prompt). The replacements are 4 times larger: the menu sheet is
+// filtered up as the game would, with the button row drawn anew; the Cross picture is drawn anew.
+// The hashes are of the named part only, so that whatever else video memory holds there does not change them.
+constexpr uint64_t kKzIconRowHash = 0xe814c16c1c744fbfull; // menu sheet, x 256..640, y 416..448
+constexpr uint64_t kKzIconCrossHash = 0x35370e7d5ae82cbfull; // the 32x32 picture
+constexpr int kKzIconSheetWidth = 1024, kKzIconSheetHeight = 512, kKzIconScale = 4;
+constexpr int kKzIconCrossSize = 32;
 
 enum KzButtonIcons : int
 {
@@ -17,12 +20,17 @@ enum KzButtonIcons : int
 	kKzIconsXbox = 2,
 };
 
-// src: the decoded sheet (RGBA8, R in the low byte), 512x128, `srcPitch` pixels per row.
-// dst: 2048x512 pixels. style: kKzIconsPlayStation or kKzIconsXbox.
+// src: the decoded menu sheet (RGBA8, R in the low byte), 1024x512, `srcPitch` pixels per row. dst: 4096x2048 pixels.
 void kzDrawButtonSheet(const uint32_t* src, int srcPitch, uint32_t* dst, int style);
+// A sheet of W x H filtered up S times exactly as the GS filters it (also for the letter sheet). dst: W*S x H*S.
+void kzFilterUp(const uint32_t* src, int srcPitch, int W, int H, int S, uint32_t* dst);
+// The Cross picture: src 32x32, dst 128x128.
+void kzDrawCrossButton(const uint32_t* src, int srcPitch, uint32_t* dst, int style);
 
-// The style in use (any thread sets it; the GS thread reads it), and the sheet's identity for the renderer.
+// The style in use (any thread sets it; the GS thread reads it), and the pictures' identities for the renderer.
 void KzSetButtonIconStyle(int style);
 int KzButtonIconStyle();
 uint32_t KzButtonIconChanges(); // how often it has changed: textures built before a change must go
-bool KzIsButtonSheet(uint64_t texHash);
+bool KzIsButtonSheet(uint64_t rowHash);
+bool KzIsCrossButton(uint64_t texHash);
+// PlayStation art is the "original" symbols; Xbox takes its letters by position (Cross = A).

@@ -8,7 +8,16 @@ A native Windows port of Kessen III (Koei, PS2, 2004), made with static recompil
 1. Unzip into a folder you can write to (not `Program Files`).
 2. Put your `.iso` beside `kessen3.exe`, or start `kessen3.exe` and choose it when asked.
 3. The first start builds the game's code from your disc. It takes several minutes and needs about 2 GB of free space.
-   It is done once; later starts go straight to the game.
+   It is done once; later starts skip it.
+
+## The launcher
+
+A settings window opens before the game: picture (window mode, resolution, internal resolution, aspect ratio,
+anti-aliasing, texture filtering, sharpening, VSync, FPS counter), the sharper textures and movies, sound, rumble,
+keyboard, controller and mouse. Keyboard, mouse or controller. Changes are saved to `kessen3.ini`; press Start Game.
+
+To skip it, turn off "Show Launcher at Start" or start with `--no-launcher`; `--launcher` shows it again. Settings
+given on the command line override the saved ones for that start only.
 
 The compiler it uses (`compiler\`) is LLVM/Clang (Apache-2.0 with LLVM exception; licence in
 `compiler\LLVM-LICENSE.txt`) and our recompiler (PS2Recomp, GPL-3.0).
@@ -25,29 +34,35 @@ A message says why. `logs\start-error.txt` keeps the same text.
 
 ## Optional extras (experimental, off by default)
 
-Change them in `kessen3.ini`. They have had much less testing than the default settings.
+Change them in the launcher or in `kessen3.ini`. They have had much less testing than the default settings.
 
 - `internal_resolution` (2 to 8): sharper 3D and text.
 - `aspect = 16:9` (and wider): a wider 3D view; flat 2D pictures are stretched. `wide_2d` does not work yet on this game.
-- `hd_textures`: sharper ground, scenery and characters. Make them once first:
-  `kessen3 --make-hd-textures --iso <disc.iso>`.
-- `ai_movies`: sharper movies. Make them once first: `kessen3 --make-ai-movies --iso <disc.iso>` (several hours, needs a
-  strong graphics card and about 25 GB free while it works; it downloads the Real-ESRGAN upscaler).
+- `hd_textures`: sharper ground, scenery and characters. Make them once first: the launcher's Sharper Textures row
+  (or `kessen3 --make-hd-textures --iso <disc.iso>`).
+- `ai_movies`: sharper movies. Make them once first: the launcher's Sharper Movies row (or
+  `kessen3 --make-ai-movies --iso <disc.iso>`). Several hours, a strong graphics card and about 25 GB free while it
+  works; it downloads the Real-ESRGAN upscaler. Starting the game stops the making; finished movies are kept.
+- `movies = zoom` (wide aspects only, untested): movies fill the width, with their top and bottom cut off.
 - `display = borderless` or `fullscreen`, `anti_aliasing`, `sharpening`, `sound_engine = pcsx2`.
-
-In one early session with several extras on, the Yes/No choices and button pictures of the tutorial were blank and the
-mini-map marker was missing. It has not been seen again, and the cause is not known. If you see it, please report which
-extras you had on.
+- `battle_detail` (the launcher's Graphics page, or `--battle-detail on`): in battles, the detailed soldier and horse
+  models out to about 3,000 units instead of 500, and up to 96 soldier figures in 3D instead of 58 (a rider counts
+  twice). At most 48 of them are detailed. Not yet tried in play; it may slow large battles.
+- `soft_shadows` (same page, or `--soft-shadows on`): a smoother, slightly larger round shadow under soldiers. It is
+  still the game's kind of blob, not a real shadow. Works with or without the sharper textures.
+- `tv_look` (scanlines, masks, CRT screen), `brightness`, `contrast`, `saturation` and `picture_scaling` (the launcher's
+  Graphics page): imitate an old TV, adjust the colours, or keep a low-resolution picture's pixels crisp.
 
 ## Known issues
 
+- Sometimes the Yes/No choices and button pictures in the tutorial are blank (the mini-map marker can be missing too),
+  at standard settings or with extras. It lasts until you close the game; the next start is usually fine. Cause not known.
 - At 16:9, a plain grey patch of ground can appear beside the sea in the first battle.
 - At 16:9, unit name tags may sit off centre.
 - The red lettering in tutorial text looks fuzzy, with small ticks on its outlines.
 - With extras on, the game has felt slow at times; this is still being looked into.
-- Only the first battle has been played to its end. Duels, the next battle and later chapters are untested.
+- Only the first two battles have been played to their end. Duels and later chapters are untested.
 - The mono, stereo and Pro Logic II sound modes and the Japanese voices have not been judged by ear.
-- Loading the save made after the first battle has not been tried yet.
 
 ## Tested on
 

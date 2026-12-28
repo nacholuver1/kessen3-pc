@@ -7,6 +7,7 @@
 #include "gs_pcsx2.h"
 #include "input_record.h"
 #include "mouse_pad.h"
+#include "picture_fx.h"
 #include "kessen2_overrides.h"
 #include "settings.h"
 #include "wide2d.h"
@@ -30,6 +31,7 @@
 void ps2SetDisplayAspect(float aspect);                          // fork, ps2_runtime.cpp
 void ps2SetDisplayCrop(float visibleHeight);                     // fork, ps2_runtime.cpp
 void ps2SetHostReadsMouse(bool reads);                           // fork, ps2_runtime.cpp
+void ps2SetPresentDrawHooks(void (*begin)(int, int, const float *, const float *), void (*end)()); // fork, ps2_runtime.cpp
 uint64_t ps2MpegPictureCount();                                  // fork, Kernel/Stubs/MPEG.cpp
 extern void (*g_ps2xPadActDirect)(int port, const uint8_t *act); // fork, Kernel/Stubs/Pad.cpp
 
@@ -205,6 +207,12 @@ namespace kessen2
         constexpr uint16_t kMask[kPadButtonInputs] = {0x0010, 0x0040, 0x0080, 0x0020, 0x4000, 0x2000, 0x8000, 0x1000,
                                                       0x0400, 0x0800, 0x0100, 0x0200, 0x0008, 0x0001, 0x0002, 0x0004};
 
+        // Second keys, as the toolkit's own pad reading has them. Each works while its input keeps its default key and
+        // the player has not given the second key to something else.
+        constexpr struct { int key, input; } kSecondKeys[] = {
+            {KEY_W, kInUp}, {KEY_S, kInDown}, {KEY_A, kInLeft}, {KEY_D, kInRight},
+            {KEY_SPACE, kInCross}, {KEY_ESCAPE, kInCircle}, {KEY_KP_0, kInSquare}, {KEY_KP_1, kInTriangle}};
+
         void mapInput(int, uint16_t &pressed, uint32_t &sticks)
         {
             const Settings &s = activeSettings();
@@ -215,15 +223,22 @@ namespace kessen2
                     if (s.pad[i] > 0 && IsGamepadButtonDown(0, s.pad[i]))
                         p |= kMask[i];
             }
-            // The keyboard works beside a controller. Alt held: Alt+Enter is the display toggle, not Start.
-            if (!IsKeyDown(KEY_LEFT_ALT) && !IsKeyDown(KEY_RIGHT_ALT))
+            // The keyboard works beside a controller.
             {
+                // Alt held: Alt+Enter is the display toggle and Alt+Tab leaves the window; neither is a game press.
+                const bool alt = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
+                auto down = [alt](int key) { return key > 0 && IsKeyDown(key) && !(alt && (key == KEY_ENTER || key == KEY_TAB)); };
                 for (int i = 0; i < kPadButtonInputs; ++i)
-                    if (s.keys[i] > 0 && IsKeyDown(s.keys[i]))
+                    if (down(s.keys[i]))
                         p |= kMask[i];
+                static const Settings d = defaultSettings();
+                for (const auto &second : kSecondKeys)
+                    if (s.keys[second.input] == d.keys[second.input] &&
+                        std::find(s.keys.begin(), s.keys.end(), second.key) == s.keys.end() && down(second.key))
+                        p |= kMask[second.input];
                 auto setAxis = [&sticks](int byte, int value)
                 { sticks = (sticks & ~(0xFFu << (8 * byte))) | (uint32_t(value) << (8 * byte)); };
-                auto held = [&s](int input) { return s.keys[input] > 0 && IsKeyDown(s.keys[input]); };
+                auto held = [&s, &down](int input) { return down(s.keys[input]); };
                 // Sticks are packed lx, ly, rx, ry: each stick takes four inputs (up, down, left, right).
                 for (int stick = 0; stick < 2; ++stick)
                 {
@@ -370,10 +385,8 @@ namespace kessen2
         g_aspect = aspect;
         g_shownAspect = aspect;
         g_fps = activeSettings().fpsCounter;
-        // Untouched bindings keep the toolkit's own pad reading (which also takes WASD, Space, Esc).
-        const Settings &s = activeSettings(), d = defaultSettings();
-        if (s.keys != d.keys || s.pad != d.pad || s.mouse)
-            setInputMapper(mapInput);
+        // Always: the toolkit's own pad reading has no keys for the sticks, L3 or R3, and no keyboard beside a controller.
+        setInputMapper(mapInput);
         g_ps2xPadActDirect = actDirect;
     }
 
@@ -401,10 +414,15 @@ namespace kessen2
             setFullscreen(activeSettings().display);
         // Set both ways: raylib keeps the launcher window's VSync flag for the game window. After the display mode,
         // which may re-apply the flag; it then holds across Alt+Enter. The 60 fps timer stays.
-        if (activeSettings().vsync)
-            SetWindowState(FLAG_VSYNC_HINT);
+        if (activeSettings().vsync) // with the fullscreen bit as it is: left out, raylib 5.5 toggles fullscreen off
+            SetWindowState(FLAG_VSYNC_HINT | (IsWindowFullscreen() ? FLAG_FULLSCREEN_MODE : 0));
         else
             ClearWindowState(FLAG_VSYNC_HINT);
+        // Old TV looks, colour and scaling (picture_fx.h): the draw is only wrapped when one of them is set.
+        const Settings &s = activeSettings();
+        if (pictureFxInit({s.tvLook, s.pictureScaling, s.brightness, s.contrast, s.saturation}))
+            ps2SetPresentDrawHooks([](int w, int h, const float *src4, const float *dst4) { pictureFxBegin(w, h, src4, dst4, dst4); },
+                                   &pictureFxEnd);
     }
 
     void playerFrame(PS2Runtime &)
@@ -499,6 +517,8 @@ namespace kessen2
     void playerShutdown()
     {
         aiMoviesShutdown();
+        ps2SetPresentDrawHooks(nullptr, nullptr);
+        pictureFxShutdown(); // the shader goes with the window's GL context
         if (g_rumbleOn.load())
             winRumble(0, 0.0f, 0.0f);
     }
