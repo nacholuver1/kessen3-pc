@@ -1,37 +1,85 @@
 # Kessen III PC
 
-Work in progress: a native PC port of Kessen III (Koei, PS2, 2004, US release SLUS-21119) made by statically
-recompiling the game's executable with PS2Recomp. It needs the player's own copy of the game disc; no game data,
-game code or recompiled code is included in this repository. There is no release yet.
+<a href="https://github.com/nacholuver1/kessen3-pc/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/nacholuver1/kessen3-pc/total?style=flat-square&label=downloads"></a> <a href="https://github.com/nacholuver1/kessen3-pc/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nacholuver1/kessen3-pc?style=flat-square&label=release"></a> <img alt="Windows x64" src="https://img.shields.io/badge/Windows_x64-0078D6?style=flat-square"> <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square"></a>
 
-## Status
+A native Windows port of **Kessen III** (Koei, PlayStation 2, 2004, US release SLUS-21119), made by statically
+recompiling the game's executable with [PS2Recomp](https://github.com/ran-j/PS2Recomp) and a reimplemented runtime.
 
-- Boots, plays the movies, the story scenes and the first battle through to its end.
-- Saving to the (emulated) memory card and loading the save back work.
-- The game draws 30 pictures per second, as it does in the menus, movies and first battle.
-- Only the first campaign's first battle has been exercised, with scripted button presses. Sound has not been
-  checked by ear, and a play-through with a real controller is still to be done.
-- A heavily loaded disk can stall the game while it writes its log.
+> **AI-assisted.** This project was written with Claude (Anthropic) as a coding assistant, with
+> independent review by other AI tools and testing by a human. See "Credits".
 
-See `docs/plan.md` for what was measured and how, and `docs/agents/symptoms.md` for solved problems.
+**You need your own copy of the game.** This repository contains no game data: no disc image, no game
+executable, no assets, no generated game code.
 
-## Settings
+> **Status: early beta.** Download the Windows zip from the
+> [Releases](https://github.com/nacholuver1/kessen3-pc/releases) page. Only the first few battles have been played to
+> their end, on one PC. Keep a copy of your saves.
 
-On a normal start the program writes `kessen3.ini` beside itself (window size, internal resolution, anti-aliasing,
-filtering, volume, sound engine, key bindings). The defaults show the original 640x448 4:3 picture.
+## Features
+- Runs the recompiled game natively, with the PS2's graphics, vector units and sound chip handled by
+  code taken from PCSX2 (GPL-3.0+) through the KillzoneRecomp-derived libraries in `external/`.
+- A launcher for picture, sound and control settings, usable with keyboard, mouse or controller.
+- Internal resolution 1x to 8x, anti-aliasing, anisotropic filtering, sharpening, TV looks and colour controls.
+- A wider 3D view at 16:9 and beyond (experimental: flat 2D pictures are stretched).
+- Xbox or PlayStation button pictures to match your controller, and smoother letters.
+- Optional, made on your own PC from your own disc, off by default:
+  - sharper movies (Real-ESRGAN),
+  - sharper ground, scenery and characters (Real-ESRGAN).
+- Experimental, off by default: more detailed soldiers at longer range, and softer soldier shadows.
+- Keyboard and mouse as a controller, rumble.
+- Asks before installing a newer version from GitHub; it can be turned off.
+- Keys in game: F1 frame counter, F2 mouse capture, F3/F4 resolution down/up, F12 screenshot, F9 screenshot plus bug
+  capture, Alt+Enter window or full screen.
 
-`aspect = 16:9` (or `--aspect 16:9`) widens the 3D view; menus and on-screen displays are stretched. The
-`wide_2d` option, meant to keep those in shape, is **not working yet** on this game: leave it off.
+## Using it (the Windows zip)
+1. Dump your own US Kessen III disc (SLUS-21119) to an `.iso` of the whole dual-layer DVD (about 8.5 GB).
+2. Unzip into a folder you can write to (not `Program Files`), start `kessen3.exe` (or use
+   [RecompLauncher](https://recomplauncher.com), which reads `recomplauncher.json`) and choose the `.iso`.
+   Windows 10/11 64-bit, a CPU with AVX2 (any since about 2015).
+3. **The first start builds the game code from your disc.** A window shows progress and takes about 6 to 7 minutes on
+   an 8-core PC (longer on fewer cores; needs about 2 GB of free disk space). The compiler is in the zip, so nothing
+   is downloaded for this. It happens once per version.
+
+Everything stays in the program's folder (portable). Saves are in `game\disc\mc0`. Settings and logs are written
+there too; send the log file (`logs\kessen3.log`) when you report a problem. It starts with a block describing your
+PC.
+
+The F9 capture contains game data: do not attach it to a public report.
+
+## Steam Deck and Linux (untested)
+There is no native Linux build. The Windows zip might run through Proton, but nobody has tried it. Reports are
+welcome.
+
+## Known issues
+- Sometimes the Yes/No choices and button pictures are blank (the mini-map marker or arrows can be missing too). It
+  lasts until you close the game; the next start is usually fine. The cause is not known.
+- At 16:9, a plain grey patch of ground can appear beside the sea in the first battle, and unit name tags may sit off
+  centre.
+- The red lettering in tutorial text looks fuzzy, and some menu words and the small score numbers look soft.
+- With extras on, the game has felt slow at times.
+- Duels and later chapters are untested. The mono, stereo and Pro Logic II sound modes and the Japanese voices have
+  not been judged by ear.
+
+## Tested on
+One PC: Windows 11, AMD Ryzen 7 5700X, NVIDIA GeForce RTX 4070 SUPER, 32 GB of memory.
 
 ## Building
+Needs Visual Studio 2022, CMake and the PS2Recomp fork in `external/` (a submodule). `tools/clone-check.sh
+<new-folder>` clones, fetches the PCSX2 sources and libraries, configures and builds the program; it has not yet been
+run from start to end. The game code is built from your own disc. Read `CLAUDE.md` first: it lists the hard rules (no
+game data in commits, never edit generated code).
 
-`tools/clone-check.sh <new-folder>` clones, fetches the PCSX2 sources and libraries, configures and builds the
-program with Visual Studio's x64 tools (not yet run end to end). The recompiled game code is built separately from
-your own disc; see `docs/port-stage1.md`.
+## License
+GPL-3.0 (see `LICENSE`), because PS2Recomp and the PCSX2-derived code are GPL. Third-party components and credits:
+`THIRD_PARTY_NOTICES.md`; licence texts in `licenses/`.
 
-## Licence and credits
+## Credits
+- [PS2Recomp](https://github.com/ran-j/PS2Recomp) by ran-j and its contributors.
+- [PCSX2](https://pcsx2.net) (GS, microVU and SPU2 code), via KillzoneRecomp by drakolordx7.
+- [Real-ESRGAN ncnn Vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) and FFmpeg for the optional
+  upscaling steps.
+- The launcher's row layout follows darkuni's recomp menus.
+- The sibling projects Kessen II PC and Kessen PC (same author), whose launcher, settings and tools were reused.
+- Written with Claude (Anthropic); code reviewed with Codex and challenged by another Claude model.
 
-GPL-3.0 (PS2Recomp is GPL-3.0). Credits and borrowed ideas: `THIRD_PARTY_NOTICES.md`.
-
-AI assistance: this project is developed with Claude (Anthropic) as a coding assistant; commits it contributed to
-carry a `Co-Authored-By: Claude` line.
+Kessen III is a trademark of its owner. This project is not affiliated with Koei Tecmo.

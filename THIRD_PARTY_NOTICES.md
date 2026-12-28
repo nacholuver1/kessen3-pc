@@ -46,7 +46,7 @@ release each belongs to and where the text came from). The platform layer (`app/
   official release from https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.6, unmodified, pinned by SHA-256
   (`tools/fetch-llvm.py`, from Kessen II PC). Apache License 2.0 with LLVM Exceptions; the licence text is `compiler\LLVM-LICENSE.txt`.
   On the first start the program uses it, with our recompiler (`compiler\ps2_recomp.exe`, `ps2_analyzer.exe`: PS2Recomp, GPL-3.0,
-  see above; source at https://github.com/nacholuver1/PS2Recomp) and the function lists in `compiler\rows` (names and
+  see above; source at https://github.com/nacholuver1/kessen3-ps2recomp) and the function lists in `compiler\rows` (names and
   addresses, no game bytes), to build `game\code\k3_game.dll` from the player's own disc. The zip contains no game code.
 
 ## Optional steps (run on the player's PC, not shipped)
@@ -67,11 +67,10 @@ release each belongs to and where the text came from). The platform layer (`app/
 
 ## Corresponding source of a release (GPL-3.0)
 A release zip is built from these exact sources:
-- **This project:** this project's repository (not yet published) at the release's tag (`v<version>`); the tag's commit is named in
+- **This project:** https://github.com/nacholuver1/kessen3-pc at the release's tag (`v<version>`); the tag's commit is named in
   the release notes. It holds `patches/` (our PS2Recomp and PCSX2 changes) and `external/kzgs`, `kzvu`, `kzspu2`, `pcsx2` as vendored.
-- **Recompiler and analyzer** (`compiler\ps2_recomp.exe`, `ps2_analyzer.exe`): the same two binaries as in the Kessen II PC 1.0.3
-  release (SHA-256 `0e4abe30...19d2` and `40b140bc...75d9`, compared byte for byte 2026-12-21), built from the PS2Recomp fork
-  https://github.com/nacholuver1/PS2Recomp commit `a7e07ff1d93363810099256fd26ebcff0d7755a3` (public).
+- **Recompiler and analyzer** (`compiler\ps2_recomp.exe`, `ps2_analyzer.exe`): built from this project's PS2Recomp fork,
+  https://github.com/nacholuver1/kessen3-ps2recomp, at the commit this repository's `external/PS2Recomp` points to.
 - **PCSX2 source used by kzgs, kzvu and kzspu2:** https://github.com/PCSX2/pcsx2 commit `646df006a4688063e56c0826e7ea4b8bb0c112c4`.
 - **LLVM** (`compiler\clang.exe`, `lld-link.exe`): official release `llvmorg-23.1.6`
   (https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.6), unmodified, fetched by `tools/fetch-llvm.py`.
