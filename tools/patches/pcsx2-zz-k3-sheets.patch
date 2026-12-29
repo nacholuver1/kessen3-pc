@@ -46,7 +46,7 @@ index 98e2699..e61de96 100644
 +	const bool k3_cross = icons != 0 && TEX0.PSM == PSMT4 && TEX0.TW == 5 && TEX0.TH == 5;
 +	const bool k3_font = KzMenuFontSharp() && TEX0.PSM == PSMT4 && TEX0.TW == 8 && TEX0.TH == 9;
 +	const bool k3_words = KzMenuFontSharp() && TEX0.PSM == PSMT8 && TEX0.TW == 8 && TEX0.TH == 9;
-+	const bool k3_digits = KzMenuFontSharp() && TEX0.PSM == PSMT8 && (TEX0.TW == 8 || TEX0.TW == 9) && TEX0.TH == 8;
++	const bool k3_digits = KzMenuFontSharp() && TEX0.PSM == PSMT8 && (TEX0.TW >= 8 && TEX0.TW <= 10) && TEX0.TH == 8;
 +	if ((k3_menu || k3_cross || k3_font || k3_words || k3_digits) && !GSConfig.DumpReplaceableTextures && clut && !region.HasX() && !region.HasY() &&
  		!g_gs_renderer->m_mem.m_clut.GetGPUTexture()) // a palette drawn by the GPU: the game's own path
  	{

@@ -387,6 +387,16 @@ namespace
 	};
 	constexpr Bar kBars[] = {{280.6f, 201.2f, 327.6f, 206.9f, true}, {328.4f, 201.2f, 375.6f, 206.9f, false}};
 
+	// The evaluation's score bars, on the sheet of the experience screen's narrow figures: a rounded frame with a rough
+	// dotted line, empty above and filled below. The screen draws a length of each. Edges are the line's centres.
+	struct ScoreBar
+	{
+		float y0, y1;
+		bool full;
+	};
+	constexpr ScoreBar kScoreBars[] = {{1.5f, 20.5f, false}, {23.5f, 42.5f, true}};
+	constexpr float kScoreX0 = 0.7f, kScoreX1 = 215.3f;
+
 	struct UiSheet
 	{
 		int width;
@@ -396,6 +406,8 @@ namespace
 		const Word* words;
 		int wordCount;
 		bool bars;
+		bool scoreBars = false;
+		bool mapPieces = false;
 	};
 	constexpr UiSheet kUiSheets[] = {
 		// The battle display: the clock (with its colon) and the troop count.
@@ -408,7 +420,9 @@ namespace
 		// The results screens: headings, labels, the large figures and the experience bar.
 		{512, {0, 0, 512, 256}, 0x94483753fb415149ull, {{20, 24, 2.5f, 0.0f, {{128, 176, 10}}}}, kResultWords, int(std::size(kResultWords)), true},
 		// The experience screen's narrow figures.
-		{256, {0, 32, 80, 64}, 0x85c49aeab990fdb6ull, {{8, 16, 1.25f, 0.0f, {{0, 44, 10}}}}, nullptr, 0, false},
+		{256, {0, 32, 80, 64}, 0x85c49aeab990fdb6ull, {{8, 16, 1.25f, 0.0f, {{0, 44, 10}}}}, nullptr, 0, false, true},
+		// The chapter map's sheet: "Chap." and its figures, the four arrows and the difficulty flame.
+		{1024, {516, 112, 740, 176}, 0x50e0bbecbe41a68full, {}, nullptr, 0, false, false, true},
 	};
 
 	// Paints strokes (sheet texels) over what dst holds inside a rect of the sheet. Colours are the sheet's own, alpha
@@ -754,6 +768,220 @@ namespace
 	}
 } // namespace
 
+namespace
+{
+	// Distance to a rounded rectangle's edge, negative inside.
+	float roundedBox(float px, float py, float x0, float y0, float x1, float y1, float radius)
+	{
+		const float qx = std::abs(px - (x0 + x1) * 0.5f) - (x1 - x0) * 0.5f + radius;
+		const float qy = std::abs(py - (y0 + y1) * 0.5f) - (y1 - y0) * 0.5f + radius;
+		return std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f)) + std::min(std::max(qx, qy), 0.0f) - radius;
+	}
+
+	void drawScoreBar(const ScoreBar& bar, const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		const int centre = int((kScoreX0 + kScoreX1) * 0.5f), middle = int((bar.y0 + bar.y1) * 0.5f);
+		const uint32_t inside = src[middle * srcPitch + centre];
+		uint32_t line = 0; // the most solid texel of the top line: the line is rough
+		for (int x = int(kScoreX0) + 4; x < int(kScoreX1) - 4; ++x)
+			if ((src[int(bar.y0) * srcPitch + x] >> 24) > (line >> 24))
+				line = src[int(bar.y0) * srcPitch + x];
+		if (lum(line) > 90 || (line >> 24) < 0x40 || (bar.full ? (inside >> 24) < 0x20 : (inside >> 24) >= 0x20))
+			return; // not a bar under this palette
+		const uint32_t rim = src[middle * srcPitch + int(kScoreX0) + 3]; // the filling's darker edge
+		const int top = int(bar.y0) - 1, bottom = int(bar.y1) + 2;
+		for (int Y = top * S; Y < bottom * S; ++Y)
+			for (int X = 0; X < (int(kScoreX1) + 2) * S; ++X)
+			{
+				const float px = (X + 0.5f) / S, py = (Y + 0.5f) / S;
+				const float d = roundedBox(px, py, kScoreX0, bar.y0, kScoreX1, bar.y1, 3.0f);
+				const float stroke = std::clamp(0.5f - (std::abs(d) - 0.55f) * S, 0.0f, 1.0f);
+				float body = 0.0f, deep = 0.0f;
+				if (bar.full)
+				{
+					const float f = roundedBox(px, py, kScoreX0 + 2.6f, bar.y0 + 1.8f, kScoreX1 - 2.6f, bar.y1 - 1.8f, 1.5f);
+					body = std::clamp(0.5f - f, 0.0f, 1.0f) * float(inside >> 24);
+					deep = std::clamp(1.0f + f / 3.0f, 0.0f, 1.0f);
+				}
+				const float ink = stroke * (line >> 24);
+				const float alpha = ink + body * (1.0f - stroke);
+				const float share = alpha > 0 ? ink / alpha : 0.0f;
+				uint32_t rgb = 0;
+				for (int b = 0; b < 24; b += 8)
+				{
+					const float fill = float(inside >> b & 255) + (float(rim >> b & 255) - float(inside >> b & 255)) * deep;
+					rgb |= uint32_t(fill + (float(line >> b & 255) - fill) * share + 0.5f) << b;
+				}
+				dst[size_t(Y) * dstPitch + X] = rgb | (uint32_t(alpha + 0.5f) << 24);
+			}
+	}
+
+	// The chapter map's lettering: white letters shaded downwards over a black shadow. Cells of the sheet.
+	struct Plate
+	{
+		int x0, y0, x1, y1;
+		const char* text;
+	};
+	constexpr Plate kPlates[] = {{520, 112, 545, 143, "0"}, {545, 112, 567, 143, "1"}, {567, 112, 592, 143, "2"},
+		{592, 112, 616, 143, "3"}, {616, 112, 640, 143, "4"}, {640, 112, 664, 143, "5"}, {664, 112, 689, 143, "6"},
+		{689, 112, 712, 143, "7"}, {712, 112, 737, 143, "8"}, {616, 144, 641, 176, "9"}, {641, 144, 710, 176, "Chap."}};
+
+	void drawPlate(const Plate& plate, const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		// The letters' own box: the solid light texels.
+		int left = plate.x1, top = plate.y1, right = plate.x0, bottom = plate.y0;
+		for (int y = plate.y0; y < plate.y1; ++y)
+			for (int x = plate.x0; x < plate.x1; ++x)
+			{
+				const uint32_t p = src[y * srcPitch + x];
+				if ((p >> 24) >= 0x50 && lum(p) > 120)
+					left = std::min(left, x), right = std::max(right, x + 1), top = std::min(top, y), bottom = std::max(bottom, y + 1);
+			}
+		std::vector<Segment> segments = spell(plate.text);
+		if (right - left < 4 || bottom - top < 12 || segments.empty())
+			return; // not lettering under this palette
+		uint32_t high = 0, low = 0; // the colours near the top and near the bottom
+		for (int x = left; x < right; ++x)
+			for (int y = 0; y < 5; ++y)
+			{
+				const uint32_t a = src[(top + y) * srcPitch + x], b = src[(bottom - 1 - y) * srcPitch + x];
+				if ((a >> 24) >= 0x50 && lum(a) > lum(high))
+					high = a;
+				if ((b >> 24) >= 0x50 && lum(b) > lum(low))
+					low = b;
+			}
+		float gl = 1e9f, gt = 1e9f, gr = -1e9f, gb = -1e9f;
+		for (const Segment& s : segments)
+		{
+			gl = std::min({gl, s.ax, s.bx}), gr = std::max({gr, s.ax, s.bx});
+			gt = std::min({gt, s.ay, s.by}), gb = std::max({gb, s.ay, s.by});
+		}
+		const float pen = 3.4f, half = pen * 0.5f;
+		const auto fit = [](float v, float from0, float from1, float to0, float to1)
+		{ return from1 - from0 < 0.5f ? (to0 + to1) * 0.5f : to0 + (v - from0) * (to1 - to0) / (from1 - from0); };
+		for (Segment& s : segments)
+			s = {fit(s.ax, gl, gr, left + half, right - half), fit(s.ay, gt, gb, top + half, bottom - half),
+				fit(s.bx, gl, gr, left + half, right - half), fit(s.by, gt, gb, top + half, bottom - half), pen};
+		const int W = (plate.x1 - plate.x0) * S, H = (plate.y1 - plate.y0) * S;
+		for (int Y = 0; Y < H; ++Y)
+			std::fill_n(dst + size_t(plate.y0 * S + Y) * dstPitch + plate.x0 * S, W, 0u);
+		paint(segments, plate.x0, plate.y0, plate.x1, plate.y1, pen, 0.0f, 0x80FFFFFFu, 0, 0, dst, dstPitch);
+		std::vector<float> face(size_t(W) * H);
+		for (int Y = 0; Y < H; ++Y)
+			for (int X = 0; X < W; ++X)
+				face[size_t(Y) * W + X] = (dst[size_t(plate.y0 * S + Y) * dstPitch + plate.x0 * S + X] >> 24) / 128.0f;
+		const auto at = [&](int X, int Y) { return X < 0 || Y < 0 || X >= W || Y >= H ? 0.0f : face[size_t(Y) * W + X]; };
+		constexpr int kDrop = 2 * S, kSoft = S; // the shadow: down and right, blurred at its edge
+		for (int Y = 0; Y < H; ++Y)
+			for (int X = 0; X < W; ++X)
+			{
+				const int sx = X - kDrop, sy = Y - kDrop;
+				const float shadow = 0.85f * (at(sx, sy) * 2 + at(sx - kSoft, sy) + at(sx + kSoft, sy) + at(sx, sy - kSoft) +
+					at(sx, sy + kSoft)) / 6.0f;
+				const float lit = at(X, Y), alpha = lit + (1.0f - lit) * shadow;
+				const float down = std::clamp((plate.y0 + (Y + 0.5f) / S - top) / float(bottom - top), 0.0f, 1.0f);
+				uint32_t rgb = 0;
+				for (int b = 0; b < 24; b += 8)
+				{
+					const float colour = float(high >> b & 255) + (float(low >> b & 255) - float(high >> b & 255)) * down;
+					rgb |= uint32_t((alpha > 0 ? colour * lit / alpha : colour) + 0.5f) << b;
+				}
+				dst[size_t(plate.y0 * S + Y) * dstPitch + plate.x0 * S + X] = rgb | (uint32_t(alpha * 128.0f + 0.5f) << 24);
+			}
+	}
+
+	// Distance to a triangle's edge, negative inside.
+	float triangle(float px, float py, const float (&v)[3][2])
+	{
+		float nearest = 1e9f;
+		int same = 0;
+		for (int i = 0; i < 3; ++i)
+		{
+			const float ax = v[i][0], ay = v[i][1], ex = v[(i + 1) % 3][0] - ax, ey = v[(i + 1) % 3][1] - ay;
+			const float t = std::clamp(((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey), 0.0f, 1.0f);
+			nearest = std::min(nearest, std::hypot(px - ax - t * ex, py - ay - t * ey));
+			same += ex * (py - ay) - ey * (px - ax) > 0 ? 1 : -1;
+		}
+		return std::abs(same) == 3 ? -nearest : nearest;
+	}
+
+	// A colour between two, by how far.
+	uint32_t blend(uint32_t a, uint32_t b, float t)
+	{
+		uint32_t rgb = 0;
+		for (int s = 0; s < 24; s += 8)
+			rgb |= uint32_t(float(a >> s & 255) + (float(b >> s & 255) - float(a >> s & 255)) * std::clamp(t, 0.0f, 1.0f) + 0.5f) << s;
+		return rgb;
+	}
+
+	// The arrows: a triangle with a dark line inside a pale edge, shaded from its tip to its base.
+	void drawArrows(const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		static const float corners[4][3][2] = {{{528, 145}, {535, 159}, {521, 159}}, {{551, 152}, {537, 159}, {537, 145}},
+			{{560, 159}, {553, 145}, {567, 145}}, {{569, 152}, {583, 145}, {583, 159}}};
+		const uint32_t pale = src[158 * srcPitch + 528], line = src[157 * srcPitch + 528];
+		const uint32_t tip = src[150 * srcPitch + 528], base = src[155 * srcPitch + 528];
+		if ((pale >> 24) < 0x40 || (line >> 24) < 0x40 || lum(pale) - lum(line) < 80)
+			return;
+		for (const auto& v : corners)
+		{
+			const int x0 = int(std::min({v[0][0], v[1][0], v[2][0]})), y0 = int(std::min({v[0][1], v[1][1], v[2][1]}));
+			const float backX = (v[1][0] + v[2][0]) * 0.5f, backY = (v[1][1] + v[2][1]) * 0.5f;
+			const float ax = backX - v[0][0], ay = backY - v[0][1];
+			for (int Y = (y0 - 1) * S; Y < (y0 + 15) * S; ++Y)
+				for (int X = (x0 - 1) * S; X < (x0 + 15) * S; ++X)
+				{
+					const float px = (X + 0.5f) / S, py = (Y + 0.5f) / S, d = triangle(px, py, v);
+					const float along = ((px - v[0][0]) * ax + (py - v[0][1]) * ay) / (ax * ax + ay * ay);
+					uint32_t rgb = blend(tip, base, along * 1.6f - 0.4f);
+					rgb = blend(rgb, line, (d + 2.4f) * S + 0.5f);
+					rgb = blend(rgb, pale, (d + 0.7f) * S + 0.5f);
+					const float alpha = std::clamp(0.5f - d * S, 0.0f, 1.0f) * 128.0f;
+					dst[size_t(Y) * dstPitch + X] = rgb | (uint32_t(alpha + 0.5f) << 24);
+				}
+		}
+	}
+
+	// The difficulty flame: the game's own painting, resampled smoothly from its 16x16 cell with a crisper edge.
+	void drawFlame(const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		constexpr int X0 = 584, Y0 = 144, N = 16;
+		if ((src[(Y0 + 9) * srcPitch + X0 + 5] >> 24) < 0x40)
+			return; // no flame here under this palette
+		const auto cubic = [](float t) // Mitchell-Netravali: smooth, with little ringing
+		{
+			t = std::abs(t);
+			if (t < 1.0f)
+				return (7.0f * t * t * t - 12.0f * t * t + 16.0f / 3.0f) / 6.0f;
+			return t < 2.0f ? (-7.0f / 3.0f * t * t * t + 12.0f * t * t - 20.0f * t + 32.0f / 3.0f) / 6.0f : 0.0f;
+		};
+		// A texel beyond the cell too, all empty in the sheet: the filtered flame of the game bleeds into it.
+		for (int Y = (Y0 - 1) * S; Y < (Y0 + N + 2) * S; ++Y)
+			for (int X = X0 * S; X < (X0 + N + 1) * S; ++X)
+			{
+				const float u = (X + 0.5f) / S - X0 - 0.5f, v = (Y + 0.5f) / S - Y0 - 0.5f; // in texel centres
+				const int iu = int(std::floor(u)), iv = int(std::floor(v));
+				float alpha = 0, sum[3] = {};
+				for (int y = iv - 1; y <= iv + 2; ++y)
+					for (int x = iu - 1; x <= iu + 2; ++x)
+					{
+						if (x < 0 || y < 0 || x >= N || y >= N)
+							continue;
+						const uint32_t p = src[(Y0 + y) * srcPitch + X0 + x];
+						const float a = cubic(u - x) * cubic(v - y) * (p >> 24);
+						alpha += a;
+						for (int b = 0; b < 3; ++b)
+							sum[b] += a * (p >> (b * 8) & 255); // weighted by how solid: empty texels add no colour
+					}
+				uint32_t rgb = 0;
+				for (int b = 0; b < 3 && alpha > 1.0f; ++b)
+					rgb |= uint32_t(std::clamp(sum[b] / alpha, 0.0f, 255.0f) + 0.5f) << (b * 8);
+				const float edge = std::clamp((alpha / 128.0f - 0.5f) * 2.0f + 0.5f, 0.0f, 1.0f) * 128.0f;
+				dst[size_t(Y) * dstPitch + X] = rgb | (uint32_t(edge + 0.5f) << 24);
+			}
+	}
+} // namespace
+
 bool kzUiSheetPart(int sheet, int* width, int part[4])
 {
 	if (sheet < 0 || sheet >= int(std::size(kUiSheets)))
@@ -777,4 +1005,14 @@ void kzDrawUiSheet(int sheet, const uint32_t* src, int srcPitch, uint32_t* dst)
 	if (uiSheet.bars)
 		for (const Bar& bar : kBars)
 			drawBar(bar, src, srcPitch, dst, uiSheet.width * S);
+	if (uiSheet.scoreBars)
+		for (const ScoreBar& bar : kScoreBars)
+			drawScoreBar(bar, src, srcPitch, dst, uiSheet.width * S);
+	if (uiSheet.mapPieces)
+	{
+		for (const Plate& plate : kPlates)
+			drawPlate(plate, src, srcPitch, dst, uiSheet.width * S);
+		drawArrows(src, srcPitch, dst, uiSheet.width * S);
+		drawFlame(src, srcPitch, dst, uiSheet.width * S);
+	}
 }

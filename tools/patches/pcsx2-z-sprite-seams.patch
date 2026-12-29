@@ -1,8 +1,8 @@
 diff --git a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp b/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
-index e1e210e..464a348 100644
+index e1e210e..f867dd0 100644
 --- a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
 +++ b/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
-@@ -2843,6 +2843,28 @@ void GSRendererHW::RoundSpriteOffset()
+@@ -2843,6 +2843,32 @@ void GSRendererHW::RoundSpriteOffset()
  	}
  }
  
@@ -10,8 +10,10 @@ index e1e210e..464a348 100644
 +// 1x, reads past its last texel centre on the extra pixels: the neighbouring tile or glyph shows as a thin line. It
 +// looks the same at 1x with nearest, so it is handled as nearest (Round Sprite then applies to it too).
 +// A region-repeat tile (the pop-up boxes' fill) that widescreen 2D has narrowed counts too: bilinear wraps from its
-+// first column or row to the far end of the region, a dark line across the box.
-+static bool K3TexelExactSprites(const GSVertex* v, const u16* index, u32 tail, int ofx, int ofy, bool narrowed_ok)
++// first column or row to the far end of the region, a dark line across the box. So do the minimap's marks (8x8
++// texels), which bilinear would blend with what lies round them in their sheet: a square shadow. Narrowed text stays
++// bilinear: its glyph cells are far taller than a mark.
++static bool K3TexelExactSprites(const GSVertex* v, const u16* index, u32 tail, int ofx, int ofy, bool region_repeat)
 +{
 +	if (tail < 2 || (tail & 1))
 +		return false;
@@ -19,6 +21,8 @@ index e1e210e..464a348 100644
 +	{
 +		const GSVertex& a = v[index[i]];
 +		const GSVertex& b = v[index[i + 1]];
++		const bool narrowed_ok = region_repeat ||
++			(std::abs(int(b.U) - int(a.U)) <= 8 * 16 && std::abs(int(b.V) - int(a.V)) <= 8 * 16);
 +		if ((a.U & 15) != 8 || (a.V & 15) != 8 || ((int(a.XYZ.X) - ofx) & 15) != 0 || ((int(a.XYZ.Y) - ofy) & 15) != 0 ||
 +			(narrowed_ok ? std::abs(int(b.U) - int(a.U)) < std::abs(int(b.XYZ.X) - int(a.XYZ.X)) :
 +			               std::abs(int(b.U) - int(a.U)) != std::abs(int(b.XYZ.X) - int(a.XYZ.X))) ||
@@ -31,7 +35,7 @@ index e1e210e..464a348 100644
  void GSRendererHW::Draw()
  {
  	static u32 num_skipped_channel_shuffle_draws = 0;
-@@ -3520,6 +3542,13 @@ void GSRendererHW::Draw()
+@@ -3520,6 +3546,13 @@ void GSRendererHW::Draw()
  			TEX0 = m_cached_ctx.TEX0;
  		}
  
