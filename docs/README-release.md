@@ -72,7 +72,7 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
 - `battle_detail` (the launcher's Graphics page, or `--battle-detail on`): in battles, the detailed soldier and horse
   models out to about 3,000 units instead of 500, and up to 96 soldier figures in 3D instead of 58 (a rider counts
   twice). At most 48 of them are detailed. Barely tested: it may slow large battles, and it switches itself off for
-  a while in very busy scenes.
+  a while in very busy scenes: first the extra detail only, the 96 places staying, and if that is not enough all of it.
 - `view_distance` (same page, or `--view-distance on`): battlefields with a short view see farther (15,000 to 20,000
   units, 20,000 to 23,000). The first battle already has 25,000 and is unchanged. Tried on one battlefield.
 - `soft_shadows` (same page, or `--soft-shadows on`): a smoother, slightly larger round shadow under soldiers. It is

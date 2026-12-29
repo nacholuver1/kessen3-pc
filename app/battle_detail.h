@@ -30,8 +30,8 @@ namespace kessen3::detail
     // drawing list, a simple one about 3 KB: 48 detailed + 48 simple is about 0.5 MB, and the captures' own
     // lists (ground, scenery, the rest) are at most 0.4 MB.
     constexpr uint32_t kDetailSlotCap = 48;
-    constexpr uint32_t kListTripQuarters = 3;     // a picture using more than 3/4 of its list switches it off...
-    constexpr uint32_t kBlockedPictures = 900;    // ...for this many pictures (about 30 s)
+    constexpr uint32_t kListTripQuarters = 3;     // a picture using more than 3/4 of its list steps the option down (Guard)...
+    constexpr uint32_t kBlockedPictures = 900;    // ...each step for this many pictures (about 30 s)
 
     inline uint32_t load32(const uint8_t *ram, uint32_t at)
     {
@@ -48,34 +48,59 @@ namespace kessen3::detail
     // The threshold found when it was last raised (1023 or 1024), to put back exactly.
     inline uint32_t gGamesThreshold = 1024u;
 
-    // At the draw setup of a frame. Raises both words for a battle that uses the game's normal values; any other
-    // mode (cutscene, the game's own "everything detailed" camera) is left alone, and a raised threshold that
-    // outlived its battle is put back. True: this frame is drawn with the option.
-    inline bool prepare(uint8_t *ram, uint32_t mgr, bool blocked)
+    // What a battle picture may use. When the drawing list fills, the extra detail is dropped first and the 96
+    // slots are kept; only a picture that is still too big without it goes back to the game's 58.
+    enum class Level { Full, SlotsOnly, Off };
+
+    // At the draw setup of a frame. Raises the slot limit, and at Full the detail threshold too, for a battle that
+    // uses the game's normal values; any other mode (cutscene, the game's own "everything detailed" camera) is left
+    // alone, and values of ours that outlived their frame are put back. True: this frame is drawn with the option.
+    inline bool prepare(uint8_t *ram, uint32_t mgr, Level level)
     {
         const uint32_t threshold = load32(ram, mgr + kThreshold), limit = load32(ram, mgr + kLimit);
-        if (!blocked && load32(ram, mgr + kMode) == 0u)
+        const bool battle = load32(ram, mgr + kMode) == 0u, raised = threshold == kRaisedThreshold;
+        // The game's battle limit is 58, so 96 in a battle is ours (cutscenes set 96 themselves, in another mode).
+        const bool ours = battle && (raised || isGamesThreshold(threshold)) &&
+                          (limit == kBattleSlots || limit == kAllSlots);
+        if (ours && level != Level::Off)
         {
-            if (limit == kBattleSlots && (isGamesThreshold(threshold) || threshold == kRaisedThreshold))
-            {
-                if (threshold != kRaisedThreshold)
-                    gGamesThreshold = threshold;
-                store32(ram, mgr + kThreshold, kRaisedThreshold);
-                store32(ram, mgr + kLimit, kAllSlots);
-                return true;
-            }
-            if (limit == kAllSlots && threshold == kRaisedThreshold)
-                return true; // the same frame set up again
+            if (!raised)
+                gGamesThreshold = threshold;
+            store32(ram, mgr + kThreshold, level == Level::Full ? kRaisedThreshold : gGamesThreshold);
+            store32(ram, mgr + kLimit, kAllSlots);
+            return true;
         }
-        if (threshold == kRaisedThreshold)
-        {
+        if (raised)
             store32(ram, mgr + kThreshold, gGamesThreshold);
-            // Only a battle's 96 can be ours: cutscenes set 96 themselves.
-            if (limit == kAllSlots && load32(ram, mgr + kMode) == 0u)
-                store32(ram, mgr + kLimit, kBattleSlots);
-        }
+        if (ours && limit == kAllSlots)
+            store32(ram, mgr + kLimit, kBattleSlots);
         return false;
     }
+
+    // The step the option is on, and for how many more pictures sent.
+    struct Guard
+    {
+        Level now = Level::Full;
+        uint32_t left = 0;
+
+        Level level() const { return now; }
+
+        // One picture's list is about to be sent. over = it used more than the trip point; drawn = the level it was
+        // built with (Off for a picture without the option). Returns the level that starts now, if it changed to a
+        // lower one, else Full. Only a picture built without the extra detail can take the second step. A picture
+        // still too big while the option is off renews that, the last one of the count included.
+        Level sent(bool over, Level drawn)
+        {
+            const Level before = now;
+            if (left && --left == 0)
+                now = Level::Full;
+            if (!over)
+                return Level::Full;
+            now = before == Level::Off || drawn == Level::SlotsOnly ? Level::Off : Level::SlotsOnly;
+            left = kBlockedPictures;
+            return now != before ? now : Level::Full;
+        }
+    };
 
     // The detailed horse's entry in the skeleton table (the game loads entry 66 + simple for a mounted soldier).
     constexpr uint32_t kDetailedHorse = 66u;

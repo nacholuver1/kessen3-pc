@@ -330,7 +330,7 @@
       "id": "battle_detail",
       "label": "Battle detail (experimental)",
       "group": "Graphics",
-      "help": "Detailed soldiers and horses farther from the camera, and up to 96 soldier figures in 3D instead of 58. Barely tested; may slow large battles, and switches itself off for a while in very busy scenes.",
+      "help": "Detailed soldiers and horses farther from the camera, and up to 96 soldier figures in 3D instead of 58. Barely tested; may slow large battles, and in very busy scenes it drops the extra detail for a while, and in the heaviest ones switches itself off.",
       "choices": [
         {
           "label": "Off",

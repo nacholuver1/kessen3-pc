@@ -1531,3 +1531,21 @@ duels and later chapters untested; sound modes and Japanese voices not judged by
 pictures, the 16:9 grey patch and name tags, the slowdown with extras, Battle Detail switching itself off, and the soft
 menu words. README.md and docs/README-release.md are already edited (uncommitted). Also due then: the Cheats page.
 - 12-29 (user, after the side-marker fix): "god mode works now". Not yet reported: max gold, officer life in hands-on fights.
+
+## Battle detail: two-step fallback (12-29, user: "Build it"). Written before any run.
+- Why (play of 12-29 17:19): 9 switch-offs (list 768-798 of 1024 KB); at F9 1798584343 it was off: 41 soldiers 3D, 133
+  flat. Windows with 96 slots and no detailed figure had at most 620 KB.
+- Change: over 3/4 of the list, first drop only the raised detail threshold and keep 96 slots (900 pictures); over it
+  again in a picture built that way, the game's 58 as before. Past 96 slots: not done.
+- Offline: work/detail_test.cpp on the RAM captures (capture 1798584343: 96 slots gives 63 3D, the old fallback 41).
+- Game PASS (needs the user's OK; large first battle, option on): log shows "extra detail off, 96 slots kept" and
+  windows with frames_without_extra_detail > 0 and slots_used_max > 58; list_kb_max under 1024 everywhere and no
+  second step ("battle detail: OFF") in most busy stretches (count both; report, the target is fewer than the 9
+  full switch-offs per comparable play); no crash or broken figures; speed reported against the 12-29 17:19 session.
+- Built 12-29 18:03 (app only, no game-code rebuild); offline test passed on 49 captures; Codex 3 rounds, last "No
+  issues" (work/codex/fallback-r1..r3.md; r1 ordering point rejected: one list is written at a time and its send ends
+  the picture). Play copy updated (exe + recomplauncher.json; previous: work/before-fallback-1229). NOT run in the
+  game at the time of building; committed locally.
+- Play 12-29 18:05 (user, 189 s, closed normally): no step down at all (list max 688 of 1024 KB, frames_without_extra_detail
+  0), so the new fallback was NOT exercised; 96 slots filled. F9 1798585751: 50 soldiers 3D, 0 flat; 1798585757: 53 3D,
+  64 flat. Dips to 24.2 fps, longest send 30.7 ms. Fallback game test still open.

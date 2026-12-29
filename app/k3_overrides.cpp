@@ -184,10 +184,12 @@ namespace
     struct DetailState // game thread only
     {
         bool drawing = false; // this frame runs with the option
-        uint32_t mgr = 0, blocked = 0;
+        uint32_t mgr = 0;
+        kessen3::detail::Level level = kessen3::detail::Level::Off; // of the frame being built
+        kessen3::detail::Guard guard;
         kessen3::detail::Frame frame;
         // since the last log line
-        uint32_t frames = 0, maxSoldiers = 0, maxDetailSlots = 0, maxSlots = 0, maxList = 0, maxCapped = 0;
+        uint32_t frames = 0, maxSoldiers = 0, maxDetailSlots = 0, maxSlots = 0, maxList = 0, maxCapped = 0, plain = 0;
         std::chrono::steady_clock::time_point next{};
         bool said = false;
     } g_detail;
@@ -209,11 +211,13 @@ namespace
         if (ctx->pc == g_detailHooks[0].address && guestRange(rdram, mgr, 0x78720u))
         {
             g_detail.mgr = mgr;
-            g_detail.drawing = kessen3::detail::prepare(rdram, mgr, g_detail.blocked != 0u);
+            g_detail.level = g_detail.guard.level();
+            g_detail.drawing = kessen3::detail::prepare(rdram, mgr, g_detail.level);
             if (g_detail.drawing && !g_detail.said)
             {
                 g_detail.said = true;
-                std::cout << "[kessen3] battle detail: acting (first battle frame, 96 slots, detail threshold 1893)" << std::endl;
+                std::cout << "[kessen3] battle detail: acting (first battle frame, 96 slots, detail threshold "
+                          << kessen3::detail::load32(rdram, mgr + kessen3::detail::kThreshold) << ")" << std::endl;
             }
         }
         g_detailHooks[0].original(rdram, ctx, runtime);
@@ -238,25 +242,22 @@ namespace
     {
         using namespace kessen3::detail;
         DetailState &d = g_detail;
-        if (d.blocked)
-            --d.blocked;
         uint32_t used = 0, size = 0;
         if (!guestRange(rdram, render, 0x10u) || !listUsed(rdram, render, used, size))
             used = size = 0;
         d.maxList = std::max(d.maxList, used);
-        if (size && used > size / 4u * kListTripQuarters)
-        {
-            if (!d.blocked)
-                std::cout << "[kessen3] battle detail: OFF for " << kBlockedPictures << " pictures, drawing list "
-                          << used / 1024u << " of " << size / 1024u << " KB" << std::endl;
-            d.blocked = kBlockedPictures;
-        }
+        const Level step = d.guard.sent(size && used > size / 4u * kListTripQuarters, d.drawing ? d.level : Level::Off);
+        if (step != Level::Full)
+            std::cout << "[kessen3] battle detail: " << (step == Level::Off ? "OFF" : "extra detail off, 96 slots kept,")
+                      << " for " << kBlockedPictures << " pictures, drawing list " << used / 1024u << " of "
+                      << size / 1024u << " KB" << std::endl;
         if (d.drawing)
         {
             d.drawing = false;
             const uint32_t pool = load32(rdram, d.mgr + kPoolPointers + 4u * (load32(rdram, d.mgr + kView) & 1u));
             const uint32_t slots = guestRange(rdram, pool, 0x780ECu) ? load32(rdram, pool + kPoolUsed) : 0u;
             ++d.frames;
+            d.plain += d.level == Level::SlotsOnly ? 1u : 0u;
             d.maxSlots = std::max(d.maxSlots, slots);
             d.maxSoldiers = std::max(d.maxSoldiers, d.frame.detailSoldiers);
             d.maxDetailSlots = std::max(d.maxDetailSlots, d.frame.detailSlots);
@@ -270,8 +271,8 @@ namespace
         const auto unix = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         std::cout << "[kessen3] battle detail: t=" << unix << " frames=" << d.frames << " detailed_soldiers_max=" << d.maxSoldiers
                   << " detailed_slots_max=" << d.maxDetailSlots << " slots_used_max=" << d.maxSlots << "/96 capped_max=" << d.maxCapped
-                  << " list_kb_max=" << d.maxList / 1024u << std::endl;
-        d.frames = d.maxSoldiers = d.maxDetailSlots = d.maxSlots = d.maxList = d.maxCapped = 0;
+                  << " list_kb_max=" << d.maxList / 1024u << " frames_without_extra_detail=" << d.plain << std::endl;
+        d.frames = d.maxSoldiers = d.maxDetailSlots = d.maxSlots = d.maxList = d.maxCapped = d.plain = 0;
     }
 
     void detailFlipA(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
