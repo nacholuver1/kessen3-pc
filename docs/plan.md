@@ -1436,3 +1436,8 @@ digest matches the tested zip; releases/latest returns v0.2.0.
   to the play copy (previous: work/before-bars-1229). NOT seen in live play. README known issue removed (next release).
 - Fable (14:39): APPROVE the local commit. User's look in play decides whether C stays (also glance at Load, Battle
   Evaluation and Headquarters, which share the footer); if it disagrees, restore the README known issue.
+- 12-29 after Auto Mode, user F9 (chapter map): "Functions" covered its button picture (wide_2d). Cause: the 40x20
+  picture is sampled from a display buffer's memory, so isScreenEffect left it unmoved (limit 32). Width limit now 40
+  (kWideIcon). Capture 1798576230 replay: 5 of 5 frames overlapped before, 0 after; 6 captures with that icon change,
+  no others. Codex "No issues". Exe built and put in the play copy; not yet seen in live play. Present in 0.2.0.
+- 12-29 ~15:40, user in play: the "Functions" button picture "looks right".

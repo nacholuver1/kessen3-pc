@@ -15,6 +15,7 @@ namespace kessen2::wide2d
         constexpr float kWidth = 640.0f;
         constexpr uint32_t kScreenFbw = 10u;  // FRAME's width field of the two display buffers (640 pixels)
         constexpr float kIcon = 32.0f;        // a picture this small is never a screen effect (the button icons)
+        constexpr float kWideIcon = 40.0f;    // the help bar's widest button (40x20); as small, so no effect either
         constexpr uint8_t kOnScreen = 1, kFromCopy = 2, kFromFrame = 4, kFromOffscreen = 8, kClipped = 16;
         constexpr float kBarTall = 200.0f;    // a screen-wide draw lower than this is a title bar, not a fade
         constexpr float kTall = 440.0f;       // a draw this high is a background tile
@@ -97,7 +98,7 @@ namespace kessen2::wide2d
         // display buffer's memory, so a small shape from a display buffer is an icon; the copies (tiles) always count.
         bool isScreenEffect(const Draw &d, uint8_t flags)
         {
-            return (flags & kFromCopy) || ((flags & kFromFrame) && (d.x1 - d.x0 > kIcon || d.y1 - d.y0 > kIcon));
+            return (flags & kFromCopy) || ((flags & kFromFrame) && (d.x1 - d.x0 > kWideIcon || d.y1 - d.y0 > kIcon));
         }
 
         struct Scratch
