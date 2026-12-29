@@ -1553,3 +1553,6 @@ menu words. README.md and docs/README-release.md are already edited (uncommitted
 ## Release 0.4.0 (12-29; user: "release anything unreleased")
 Since 0.3.0: Cheats page (max gold, god mode), Battle Detail's two-step fallback, shorter known issues. Not seen in
 play: the fallback step, max gold's effect in a shop (not reported), officer life in hands-on fights.
+- RELEASED 12-29: v0.4.0 on nacholuver1/kessen3-pc (2b2394f pushed; fork unchanged at 20e83a0). Zip SHA-256
+  e3e2dc59671d2e1495c2fcd17d16d209aa176d8ff6afec7f438c037a0b3f1b0b, matches the release's asset digest. VirusTotal
+  kessen3.exe 0/69, Defender no threats. Play copy has the release exe (previous: work/before-040).
