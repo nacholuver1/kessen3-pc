@@ -1415,3 +1415,17 @@ upload tool's 10 MB) 0/67. Defender scan of the zip and unpacked folder: no thre
 AUTO MODE (12-29, about 13:30, 2 hours; user: "auto mode for 2 hours. ok to release if VT clean"): release 0.2.0.
 RELEASED (12-29 13:34): v0.2.0 on github.com/nacholuver1/kessen3-pc (7af456b pushed; fork unchanged at 20e83a0). Asset
 digest matches the tested zip; releases/latest returns v0.2.0.
+
+### Auto Mode after the release (12-29, 13:34 on; nothing launched, offline only)
+- Chapter map in widescreen (title bar and bottom strips stop at the 4:3 edges): a look choice for the user. Mock-ups
+  work/ws/chmap-options.png: A as now, B stretched, C extended with mirrored ends. Not built.
+- PCSX2 card import (was untested): PASS. Card made with mymcplus from a copy of a port save; released 0.2.0 exe into a
+  scratch mc0 (D:\k3-work\card1): with and without spare bytes byte-identical; second import refused; --overwrite takes
+  a backup; truncated card refused. A card written by PCSX2 itself was not tried.
+- clone-check ffmpeg note (12-28): stale; the script passes PS2X_FFMPEG_LOCAL_DIR and the 0.2.0 clean build with the
+  same setting staged ffmpeg.exe. The script itself was not run end to end.
+- Results headings "native-pixel steps at 4x": not seen in an offline replay of the current renderer at 4x (captures
+  1798563183, 1798477066), RoundSprite on or off. Cause of the old sighting unknown; not seen in live play.
+- Left: "Ally" label and rank letters not redrawn; user's play judgement (widescreen menus, red lettering, subtitles,
+  symptom 26); grey ground patch and --selftest ClipScreen open (need game runs / recompiler work).
+- Fable (13:39): APPROVE the local commit of this record; keep the card test's caveat (not a PCSX2-written card).
