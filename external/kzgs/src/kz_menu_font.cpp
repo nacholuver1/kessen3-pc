@@ -362,25 +362,112 @@ namespace
 			int x, y, count;
 		} runs[3];
 	};
-	struct DigitSheet
+	// A word that is a picture: where to look for it, what it says, and how it is inked. Dark: dark letters, over a
+	// glow or nothing. Rimmed: light letters with a dark rim over nothing.
+	struct Word
+	{
+		int x0, y0, x1, y1;
+		const char* text;
+		float pen, rim; // rim 0: dark letters
+	};
+	constexpr Word kResultWords[] = {
+		{4, 8, 158, 50, "Officers Defeated", 2.3f, 0}, {159, 8, 314, 50, "Battle Evaluation", 2.3f, 0},
+		{316, 8, 452, 50, "Sell Items", 2.3f, 0}, {4, 64, 180, 106, "Experience Earned", 2.3f, 0},
+		{188, 64, 284, 106, "Spoils", 2.3f, 0}, {402, 227, 470, 256, "Rank", 2.3f, 0}, {320, 97, 346, 113, "Lv", 1.7f, 0},
+		{62, 175, 92, 190, "INT", 1.6f, 0}, {93, 175, 126, 190, "WAR", 1.6f, 0}, {470, 224, 506, 240, "STA", 1.6f, 0},
+		{470, 240, 506, 256, "EXP", 1.6f, 0}};
+	constexpr Word kStatWords[] = {{58, 99, 97, 118, "WAR", 1.8f, 1.5f}, {100, 99, 136, 118, "INT", 1.8f, 1.5f},
+		{138, 99, 177, 118, "STA", 1.8f, 1.5f}, {178, 99, 217, 118, "ATT", 1.8f, 1.5f}, {218, 99, 254, 118, "DEF", 1.8f, 1.5f},
+		{218, 122, 254, 140, "MOV", 1.8f, 1.5f}};
+	// The experience bar's two halves, the full one and the empty one: the game cuts each to length.
+	struct Bar
+	{
+		float x0, y0, x1, y1;
+		bool full;
+	};
+	constexpr Bar kBars[] = {{280.6f, 201.2f, 327.6f, 206.9f, true}, {328.4f, 201.2f, 375.6f, 206.9f, false}};
+
+	struct UiSheet
 	{
 		int width;
 		int part[4];
 		uint64_t hash;
 		Digits digits[3];
+		const Word* words;
+		int wordCount;
+		bool bars;
 	};
-	constexpr DigitSheet kDigitSheets[] = {
+	constexpr UiSheet kUiSheets[] = {
 		// The battle display: the clock (with its colon) and the troop count.
-		{256, {96, 112, 256, 160}, 0x3f83d95aee07bcb4ull, {{14, 18, 1.7f, 1.4f, {{96, 120, 11}}}, {16, 20, 2.6f, 1.5f, {{96, 138, 10}}}}},
+		{256, {96, 112, 256, 160}, 0x3f83d95aee07bcb4ull, {{14, 18, 1.7f, 1.4f, {{96, 120, 11}}}, {16, 20, 2.6f, 1.5f, {{96, 138, 10}}}}, nullptr, 0, false},
 		// The officers' stats: white, red and blue.
-		{256, {128, 16, 256, 224}, 0x91f52adfb9e2bf40ull,
+		{256, {0, 0, 256, 256}, 0xa0443814271f2344ull,
 			{{14, 18, 2.2f, 1.4f, {{192, 24, 4}, {192, 42, 4}, {192, 60, 2}}}, {14, 18, 2.2f, 1.4f, {{136, 136, 5}, {136, 154, 5}}},
-				{14, 18, 2.2f, 1.4f, {{228, 158, 2}, {200, 176, 4}, {200, 194, 4}}}}},
-		// The results screen's large figures.
-		{512, {128, 176, 336, 208}, 0x5555dce9c3b29885ull, {{20, 24, 2.5f, 0.0f, {{128, 176, 10}}}}},
+				{14, 18, 2.2f, 1.4f, {{228, 158, 2}, {200, 176, 4}, {200, 194, 4}}}},
+			kStatWords, int(std::size(kStatWords)), false},
+		// The results screens: headings, labels, the large figures and the experience bar.
+		{512, {0, 0, 512, 256}, 0x94483753fb415149ull, {{20, 24, 2.5f, 0.0f, {{128, 176, 10}}}}, kResultWords, int(std::size(kResultWords)), true},
 		// The experience screen's narrow figures.
-		{256, {0, 32, 80, 64}, 0x85c49aeab990fdb6ull, {{8, 16, 1.25f, 0.0f, {{0, 44, 10}}}}},
+		{256, {0, 32, 80, 64}, 0x85c49aeab990fdb6ull, {{8, 16, 1.25f, 0.0f, {{0, 44, 10}}}}, nullptr, 0, false},
 	};
+
+	// Paints strokes (sheet texels) over what dst holds inside a rect of the sheet. Colours are the sheet's own, alpha
+	// 0x80 opaque: `light` fills the stroke; with a rim, `dark` lies right against it and `edge` further out.
+	void paint(const std::vector<Segment>& segments, int x0, int y0, int x1, int y1, float pen, float rimWidth,
+		uint32_t light, uint32_t dark, uint32_t edge, uint32_t* dst, int dstPitch)
+	{
+		const bool rimmed = rimWidth > 0;
+		// How near each pixel is to a stroke (squared), looked for only as far as a stroke or its rim shows.
+		const float reach = pen * 0.5f + std::max(rimWidth, 1.0f / S);
+		const int left = x0 * S, top = y0 * S, width = (x1 - x0) * S, height = (y1 - y0) * S;
+		std::vector<float> nearest(size_t(width) * height, 1e9f);
+		for (const Segment& s : segments)
+		{
+			const float ex = s.bx - s.ax, ey = s.by - s.ay, len = ex * ex + ey * ey;
+			const int fromX = std::max(int((std::min(s.ax, s.bx) - reach) * S) - left, 0);
+			const int toX = std::min(int((std::max(s.ax, s.bx) + reach) * S) + 1 - left, width);
+			const int fromY = std::max(int((std::min(s.ay, s.by) - reach) * S) - top, 0);
+			const int toY = std::min(int((std::max(s.ay, s.by) + reach) * S) + 1 - top, height);
+			for (int y = fromY; y < toY; ++y)
+				for (int x = fromX; x < toX; ++x)
+				{
+					const float px = (left + x + 0.5f) / S, py = (top + y + 0.5f) / S;
+					const float t = len > 0 ? std::clamp(((px - s.ax) * ex + (py - s.ay) * ey) / len, 0.0f, 1.0f) : 0.0f;
+					const float dx = px - s.ax - t * ex, dy = py - s.ay - t * ey;
+					float& best = nearest[size_t(y) * width + x];
+					best = std::min(best, dx * dx + dy * dy);
+				}
+		}
+		for (int Y = top; Y < y1 * S; ++Y)
+			for (int X = left; X < x1 * S; ++X)
+			{
+				const float best = nearest[size_t(Y - top) * width + X - left];
+				if (best > reach * reach)
+					continue;
+				const float d = std::sqrt(best) - pen * 0.5f; // texels outside the stroke's edge
+				const float fill = std::clamp(0.5f - d * S, 0.0f, 1.0f);
+				const float around = rimmed ? std::clamp((rimWidth - d) / (rimWidth * 0.6f), 0.0f, 1.0f) : 0.0f;
+				const float outer = rimmed ? std::clamp((d - rimWidth * 0.35f) * S, 0.0f, 1.0f) : 0.0f;
+				const float lit = fill * (light >> 24), shaded = (1.0f - fill) * around * (dark >> 24);
+				const float alpha = lit + shaded;
+				if (alpha <= 0)
+					continue;
+				uint32_t& out = dst[size_t(Y) * dstPitch + X];
+				const float below = (out >> 24) * (1.0f - std::min(alpha / 128.0f, 1.0f)), total = alpha + below;
+				const float share = lit / alpha; // colours mix by how solid each is
+				uint32_t rgb = 0;
+				for (int b = 0; b < 24; b += 8)
+				{
+					const float near = float(dark >> b & 255), far = float(edge >> b & 255);
+					const float rim = near + (far - near) * outer;
+					const float text = rim + (float(light >> b & 255) - rim) * share;
+					rgb |= uint32_t((text * alpha + float(out >> b & 255) * below) / total + 0.5f) << b;
+				}
+				out = rgb | (uint32_t(total + 0.5f) << 24);
+			}
+	}
+
+	int lum(uint32_t p) { return int((p & 255) * 3 + (p >> 8 & 255) * 6 + (p >> 16 & 255)) / 10; }
 
 	void drawDigits(const Digits& style, const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
 	{
@@ -392,7 +479,6 @@ namespace
 		for (const auto& run : style.runs)
 			for (int i = 0; i < run.count; ++i)
 				cells.push_back({run.x + i * style.w, run.y});
-		const auto lum = [](uint32_t p) { return int((p & 255) * 3 + (p >> 8 & 255) * 6 + (p >> 16 & 255)) / 10; };
 		const auto at = [&](const Cell& cell, int x, int y) { return src[(cell.y + y) * srcPitch + cell.x + x]; };
 		uint32_t solid = 0;
 		for (const Cell& cell : cells)
@@ -498,53 +584,197 @@ namespace
 					segments.push_back({middle, y, middle, y, style.pen});
 				}
 			for (int Y = 0; Y < style.h * S; ++Y)
-				for (int X = 0; X < style.w * S; ++X)
-				{
-					const float px = (X + 0.5f) / S, py = (Y + 0.5f) / S;
-					float best = 1e9f;
-					for (const Segment& s : segments)
-					{
-						const float ex = s.bx - s.ax, ey = s.by - s.ay, len = ex * ex + ey * ey;
-						const float t = len > 0 ? std::clamp(((px - s.ax) * ex + (py - s.ay) * ey) / len, 0.0f, 1.0f) : 0.0f;
-						const float dx = px - s.ax - t * ex, dy = py - s.ay - t * ey;
-						best = std::min(best, dx * dx + dy * dy);
-					}
-					const float d = std::sqrt(best) - half; // texels outside the stroke's edge
-					const float fill = std::clamp(0.5f - d * S, 0.0f, 1.0f);
-					const float around = rimmed ? std::clamp((style.rim - d) / (style.rim * 0.6f), 0.0f, 1.0f) : 0.0f;
-					const float outer = rimmed ? std::clamp((d - style.rim * 0.35f) * S, 0.0f, 1.0f) : 0.0f;
-					const float lit = fill * (light >> 24), shaded = (1.0f - fill) * around * (dark >> 24);
-					const float alpha = lit + shaded;
-					const float share = alpha > 0 ? lit / alpha : 0.0f; // colours mix by how solid each is
-					uint32_t rgb = 0;
-					for (int b = 0; b < 24; b += 8)
-					{
-						const float near = float(dark >> b & 255), far = float(edge >> b & 255);
-						const float rim = near + (far - near) * outer;
-						rgb |= uint32_t(rim + (float(light >> b & 255) - rim) * share + 0.5f) << b;
-					}
-					dst[size_t(cell.y * S + Y) * dstPitch + cell.x * S + X] = rgb | (uint32_t(alpha + 0.5f) << 24);
-				}
+				std::fill_n(dst + size_t(cell.y * S + Y) * dstPitch + cell.x * S, style.w * S, edge & 0x00FFFFFFu);
+			for (Segment& s : segments) // cell to sheet
+				s.ax += cell.x, s.bx += cell.x, s.ay += cell.y, s.by += cell.y;
+			paint(segments, cell.x, cell.y, cell.x + style.w, cell.y + style.h, style.pen, rimmed ? style.rim : 0.0f, light,
+				dark, edge, dst, dstPitch);
 		}
+	}
+
+	// The strokes of a word in the glyphs' own units, each letter as wide as its strokes.
+	std::vector<Segment> spell(const char* text)
+	{
+		std::vector<Segment> all;
+		float cursor = 0;
+		for (const char* c = text; *c; ++c)
+		{
+			const char* shape = *c == ' ' ? nullptr : shapeFor((*c - 32) / 16, (*c - 32) % 16);
+			if (!shape)
+			{
+				cursor += 4.0f;
+				continue;
+			}
+			std::vector<Segment> letter;
+			path(letter, shape);
+			float left = 1e9f, right = -1e9f;
+			for (const Segment& s : letter)
+				left = std::min({left, s.ax, s.bx}), right = std::max({right, s.ax, s.bx});
+			for (Segment s : letter)
+			{
+				s.ax += cursor - left, s.bx += cursor - left;
+				all.push_back(s);
+			}
+			cursor += right - left + 4.0f;
+		}
+		return all;
+	}
+
+	void drawWord(const Word& word, const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		const int w = word.x1 - word.x0, h = word.y1 - word.y0;
+		std::vector<uint32_t> texels(size_t(w) * h);
+		for (int y = 0; y < h; ++y)
+			std::copy_n(src + (word.y0 + y) * srcPitch + word.x0, w, texels.data() + size_t(y) * w);
+		uint32_t solid = 0;
+		for (const uint32_t p : texels)
+			solid = std::max(solid, p >> 24);
+		uint32_t light = 0, dark = 0;
+		int hi = -1, lo = 1000;
+		for (const uint32_t p : texels)
+			if ((p >> 24) * 2 > solid)
+			{
+				if (lum(p) > hi)
+					hi = lum(p), light = p;
+				if (lum(p) < lo || (lum(p) == lo && (p >> 24) > (dark >> 24))) // the most solid of the darkest
+					lo = lum(p), dark = p;
+			}
+		const bool rimmed = word.rim > 0;
+		if (solid == 0 || (rimmed && hi - lo < 60))
+			return;
+		// Dark letters on a glow have a light colour beside them; letters over nothing do not.
+		const bool glow = !rimmed && hi - lo >= 60;
+		if (!rimmed && lo > 90) // no dark letters under this palette
+			return;
+		const uint32_t ink = rimmed ? light : dark;
+		std::vector<uint8_t> letter(texels.size());
+		int left = w, top = h, right = 0, bottom = 0, inked = 0;
+		uint32_t edgeSum = 0, edges = 0; // how light the outer texels are
+		const auto thereAt = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && (texels[size_t(y) * w + x] >> 24) * 2 > solid; };
+		for (int y = 0; y < h; ++y)
+			for (int x = 0; x < w; ++x)
+			{
+				const uint32_t p = texels[size_t(y) * w + x];
+				const bool there = (p >> 24) * 2 > solid;
+				if (there && !(thereAt(x - 1, y) && thereAt(x + 1, y) && thereAt(x, y - 1) && thereAt(x, y + 1)))
+					edgeSum += lum(p), ++edges;
+				if (there && (rimmed ? lum(p) * 2 > hi + lo : !glow || lum(p) < lo + (hi - lo) / 3))
+					++inked, left = std::min(left, x), right = std::max(right, x + 1), top = std::min(top, y), bottom = std::max(bottom, y + 1);
+				letter[size_t(y) * w + x] = glow && lum(p) < lo + (hi - lo) * 3 / 4 && (p >> 24) > 0;
+			}
+		std::vector<Segment> segments = spell(word.text);
+		if (right <= left || segments.empty())
+			return;
+		// Mostly ink: something else than letters. A light rim: the other way round from what is drawn here.
+		if (inked * 2 > w * h || (rimmed && (edges == 0 || int(edgeSum / edges) * 2 >= hi + lo)))
+			return;
+		if (glow)
+		{
+			// The old letters are filled in from the glow around them, one texel inwards at a time.
+			for (bool more = true; more;)
+			{
+				more = false;
+				std::vector<uint8_t> next = letter;
+				std::vector<uint32_t> filled = texels;
+				for (int y = 0; y < h; ++y)
+					for (int x = 0; x < w; ++x)
+					{
+						if (!letter[size_t(y) * w + x])
+							continue;
+						uint32_t sum[4] = {}, n = 0;
+						for (int dy = -1; dy <= 1; ++dy)
+							for (int dx = -1; dx <= 1; ++dx)
+							{
+								const int ax = x + dx, ay = y + dy;
+								if (ax < 0 || ay < 0 || ax >= w || ay >= h || letter[size_t(ay) * w + ax])
+									continue;
+								for (int b = 0; b < 4; ++b)
+									sum[b] += texels[size_t(ay) * w + ax] >> (b * 8) & 255;
+								++n;
+							}
+						if (n)
+						{
+							filled[size_t(y) * w + x] = sum[0] / n | (sum[1] / n) << 8 | (sum[2] / n) << 16 | (sum[3] / n) << 24;
+							next[size_t(y) * w + x] = 0;
+							more = true;
+						}
+					}
+				letter.swap(next);
+				texels.swap(filled);
+			}
+			std::vector<uint32_t> up(size_t(w * S) * (h * S));
+			kzFilterUp(texels.data(), w, w, h, S, up.data());
+			for (int y = 0; y < h * S; ++y)
+				std::copy_n(up.data() + size_t(y) * w * S, w * S, dst + size_t(word.y0 * S + y) * dstPitch + word.x0 * S);
+		}
+		else
+			for (int y = word.y0 * S; y < word.y1 * S; ++y)
+				std::fill_n(dst + size_t(y) * dstPitch + word.x0 * S, w * S, (rimmed ? dark : ink) & 0x00FFFFFFu);
+		float gl = 1e9f, gt = 1e9f, gr = -1e9f, gb = -1e9f;
+		for (const Segment& s : segments)
+		{
+			gl = std::min({gl, s.ax, s.bx}), gr = std::max({gr, s.ax, s.bx});
+			gt = std::min({gt, s.ay, s.by}), gb = std::max({gb, s.ay, s.by});
+		}
+		const float half = word.pen * 0.5f;
+		const float x0 = word.x0 + left + half, x1 = word.x0 + right - half, y0 = word.y0 + top + half, y1 = word.y0 + bottom - half;
+		const float sx = (x1 - x0) / (gr - gl), sy = (y1 - y0) / (gb - gt);
+		for (Segment& s : segments)
+			s = {x0 + (s.ax - gl) * sx, y0 + (s.ay - gt) * sy, x0 + (s.bx - gl) * sx, y0 + (s.by - gt) * sy, word.pen};
+		paint(segments, word.x0, word.y0, word.x1, word.y1, word.pen, word.rim, ink, dark, dark, dst, dstPitch);
+	}
+
+	// A rounded bar with a thin dark outline, filled or empty, in the colours of the picture it replaces.
+	void drawBar(const Bar& bar, const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		const float middle = (bar.y0 + bar.y1) * 0.5f, radius = (bar.y1 - bar.y0) * 0.5f, centre = (bar.x0 + bar.x1) * 0.5f;
+		const uint32_t inside = src[int(middle) * srcPitch + int(centre)];
+		uint32_t line = 0; // the most solid texel of the top and bottom lines
+		for (int x = int(bar.x0 + radius); x < int(bar.x1 - radius); ++x)
+			for (const int y : {int(bar.y0), int(bar.y1)})
+				if ((src[y * srcPitch + x] >> 24) > (line >> 24))
+					line = src[y * srcPitch + x];
+		if (lum(line) > 90 || (line >> 24) == 0 || (bar.full ? (inside >> 24) < 0x20 : (inside >> 24) >= 0x20))
+			return; // not a bar under this palette
+		for (int Y = int(bar.y0) * S; Y < (int(bar.y1) + 1) * S; ++Y)
+			for (int X = int(bar.x0) * S; X < (int(bar.x1) + 1) * S; ++X)
+			{
+				const float px = (X + 0.5f) / S, py = (Y + 0.5f) / S;
+				const float along = std::clamp(px, bar.x0 + radius, bar.x1 - radius);
+				const float d = std::hypot(px - along, py - middle) - radius; // texels outside the bar
+				const float there = std::clamp(0.5f - d * S, 0.0f, 1.0f), core = std::clamp(0.5f - (d + 1.0f) * S, 0.0f, 1.0f);
+				const float body = bar.full ? float(inside >> 24) : 0.0f;
+				const float alpha = (there - core) * (line >> 24) + core * body;
+				const float share = alpha > 0 ? core * body / alpha : 0.0f;
+				uint32_t rgb = 0;
+				for (int b = 0; b < 24; b += 8)
+					rgb |= uint32_t(float(line >> b & 255) + (float(inside >> b & 255) - float(line >> b & 255)) * share + 0.5f) << b;
+				dst[size_t(Y) * dstPitch + X] = rgb | (uint32_t(alpha + 0.5f) << 24);
+			}
 	}
 } // namespace
 
-bool kzDigitSheetPart(int sheet, int* width, int part[4])
+bool kzUiSheetPart(int sheet, int* width, int part[4])
 {
-	if (sheet < 0 || sheet >= int(std::size(kDigitSheets)))
+	if (sheet < 0 || sheet >= int(std::size(kUiSheets)))
 		return false;
-	*width = kDigitSheets[sheet].width;
-	std::copy_n(kDigitSheets[sheet].part, 4, part);
+	*width = kUiSheets[sheet].width;
+	std::copy_n(kUiSheets[sheet].part, 4, part);
 	return true;
 }
 
-bool KzIsDigitSheet(int sheet, uint64_t partHash) { return partHash == kDigitSheets[sheet].hash; }
+bool KzIsUiSheet(int sheet, uint64_t partHash) { return partHash == kUiSheets[sheet].hash; }
 
-void kzDrawDigitSheet(int sheet, const uint32_t* src, int srcPitch, uint32_t* dst)
+void kzDrawUiSheet(int sheet, const uint32_t* src, int srcPitch, uint32_t* dst)
 {
-	const DigitSheet& digitSheet = kDigitSheets[sheet];
-	kzFilterUp(src, srcPitch, digitSheet.width, 256, S, dst);
-	for (const Digits& style : digitSheet.digits)
+	const UiSheet& uiSheet = kUiSheets[sheet];
+	kzFilterUp(src, srcPitch, uiSheet.width, 256, S, dst);
+	for (const Digits& style : uiSheet.digits)
 		if (style.w > 0)
-			drawDigits(style, src, srcPitch, dst, digitSheet.width * S);
+			drawDigits(style, src, srcPitch, dst, uiSheet.width * S);
+	for (int i = 0; i < uiSheet.wordCount; ++i)
+		drawWord(uiSheet.words[i], src, srcPitch, dst, uiSheet.width * S);
+	if (uiSheet.bars)
+		for (const Bar& bar : kBars)
+			drawBar(bar, src, srcPitch, dst, uiSheet.width * S);
 }

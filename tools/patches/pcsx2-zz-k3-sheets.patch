@@ -1,5 +1,5 @@
 diff --git a/pcsx2/GS/Renderers/HW/GSTextureCache.cpp b/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
-index 98e2699..14c7492 100644
+index 98e2699..e61de96 100644
 --- a/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
 +++ b/pcsx2/GS/Renderers/HW/GSTextureCache.cpp
 @@ -7197,16 +7197,23 @@ GSTextureCache::Source* GSTextureCache::CreateMergedSource(GIFRegTEX0 TEX0, GIFR
@@ -24,9 +24,9 @@ index 98e2699..14c7492 100644
 +bool KzIsFontSheet(u64 row_hash);
 +bool KzIsWordSheet(u64 part_hash);
 +void kzDrawWordSheet(const u32* src, int src_pitch, u32* dst);
-+bool kzDigitSheetPart(int sheet, int* width, int part[4]);
-+bool KzIsDigitSheet(int sheet, u64 part_hash);
-+void kzDrawDigitSheet(int sheet, const u32* src, int src_pitch, u32* dst);
++bool kzUiSheetPart(int sheet, int* width, int part[4]);
++bool KzIsUiSheet(int sheet, u64 part_hash);
++void kzDrawUiSheet(int sheet, const u32* src, int src_pitch, u32* dst);
  void kzDrawFontSheet(const u32* src, int src_pitch, u32* dst);
  
  // Kessen II PC: the battle HUD's sheet and the generals' name sheets, drawn 4x larger (external/kzgs/src/kz_hud.cpp).
@@ -54,8 +54,8 @@ index 98e2699..14c7492 100644
 -		if (KzIsButtonSheet(key.TEX0Hash))
 +		const GSVector4i part = k3_menu ? GSVector4i(256, 416, 640, 448) : k3_cross ? GSVector4i(0, 0, 32, 32) : k3_words ? GSVector4i(0, 352, 208, 512) : GSVector4i(0, 256, 256, 400);
 +		const u64 name = k3_digits ? 0 : HashTexturePart(TEX0, part, s_unswizzle_buffer);
-+		int digits = -1; // which of the number sheets
-+		for (int i = 0, width, at[4]; k3_digits && digits < 0 && kzDigitSheetPart(i, &width, at); i++)
++		int digits = -1; // which of the number and word sheets
++		for (int i = 0, width, at[4]; k3_digits && digits < 0 && kzUiSheetPart(i, &width, at); i++)
  		{
 -			key.TEXA.U64 = static_cast<u64>(icons); // unused for paletted textures: keeps the styles apart
 -			if (auto it = m_hash_cache.find(key); it != m_hash_cache.end())
@@ -91,7 +91,7 @@ index 98e2699..14c7492 100644
 +			if (width != 1 << TEX0.TW)
 +				continue;
 +			const u64 h = HashTexturePart(TEX0, GSVector4i(at[0], at[1], at[2], at[3]), s_unswizzle_buffer);
-+			if (KzIsDigitSheet(i, h))
++			if (KzIsUiSheet(i, h))
 +				digits = i;
  		}
 -	}
@@ -143,7 +143,7 @@ index 98e2699..14c7492 100644
 +				else if (k3_cross)
 +					kzDrawCrossButton(src, w, sheet.data(), icons);
 +				else if (k3_digits)
-+					kzDrawDigitSheet(digits, src, w, sheet.data());
++					kzDrawUiSheet(digits, src, w, sheet.data());
 +				else if (k3_words)
 +					kzDrawWordSheet(src, w, sheet.data());
 +				else
@@ -156,7 +156,7 @@ index 98e2699..14c7492 100644
  				paltex = false;
  				const HashCacheEntry entry{tex, 1u, 0u, {0u, alpha_minmax.second}, true, true};
 -				std::fprintf(stderr, "[font] build frame=%llu palette=%016llx ms=%.1f\n",
-+				std::fprintf(stderr, "[%s] build frame=%llu palette=%016llx ms=%.1f\n", k3_font ? "font" : k3_words ? "words" : k3_digits ? "digits" : "icons",
++				std::fprintf(stderr, "[%s] build frame=%llu palette=%016llx ms=%.1f\n", k3_font ? "font" : k3_words ? "words" : k3_digits ? "ui" : "icons",
  					static_cast<unsigned long long>(g_perfmon.GetFrame()), static_cast<unsigned long long>(key.CLUTHash),
  					std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - build_start).count());
  				m_hash_cache_replacement_memory_usage += tex->GetMemUsage();

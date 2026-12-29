@@ -1395,4 +1395,8 @@ be on whole 16x16 blocks. Previewed with kzgs_replay on capture 1798479507 at 1x
 Extended the same day to the results screen (20x24, 512x256 sheet), officers' stats (white, red, blue 14x18) and
 experience screen (8x16): four sheets in kDigitSheets, each named by one part of it. Narrow cells touch, so plain
 figures stay half a texel inside (a stray dot otherwise). Red and blue figures and the live screens: not yet seen in play.
-Not done: menu words and headings.
+Headings, labels and the experience bar (2026-12-29): kResultWords / kStatWords / kBars in kz_menu_font.cpp; the results
+and stats sheets are now named by a hash of the whole sheet. Open: the results headings (and the first WAR on the
+experience screen) still sample in native-pixel steps at 4x; restoring linear filtering for replaced sheets after
+K3TexelExactSprites helped only slightly and was not kept; cause unknown. Not redrawn: "Ally" (256x128 sheet),
+the evaluation bars, rank letters.

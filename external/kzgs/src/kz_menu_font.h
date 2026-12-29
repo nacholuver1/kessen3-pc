@@ -28,12 +28,12 @@ constexpr uint64_t kKzWordsPartHash = 0xc4478586e31346a3ull; // x 0..208, y 352.
 void kzDrawWordSheet(const uint32_t* src, int srcPitch, uint32_t* dst);
 bool KzIsWordSheet(uint64_t partHash);
 
-// Numbers that are ready-made digit pictures in 256-colour sheets 256 rows high: the battle display's clock and troop
-// count, the results screen's large figures, the officers' stats (white, red and blue) and the experience screen's
-// narrow figures. The digits are drawn again with our strokes, with their rim where they have one; the rest of the
-// sheet is filtered up. A sheet is told by a hash of one part of it.
+// Numbers, headings, labels and the experience bar that are ready-made pictures in 256-colour sheets 256 rows high:
+// the battle display's clock and troop count, the results screens' headings, figures and bar, the officers' stats
+// (labels, and white, red and blue numbers) and the experience screen's narrow figures. Letters and digits are drawn
+// again with our strokes; the rest of the sheet is filtered up. A sheet is told by a hash of one part of it.
 // The sheet's width and the part that names it (x0, y0, x1, y1, on whole 16x16 blocks); false past the last sheet.
-bool kzDigitSheetPart(int sheet, int* width, int part[4]);
-bool KzIsDigitSheet(int sheet, uint64_t partHash);
+bool kzUiSheetPart(int sheet, int* width, int part[4]);
+bool KzIsUiSheet(int sheet, uint64_t partHash);
 // src: the decoded sheet, width x 256. dst: 4 times as wide and as high.
-void kzDrawDigitSheet(int sheet, const uint32_t* src, int srcPitch, uint32_t* dst);
+void kzDrawUiSheet(int sheet, const uint32_t* src, int srcPitch, uint32_t* dst);
