@@ -1354,3 +1354,7 @@ release and tag; listings and the Reddit post; FUNDING.yml; deleting F:\Kessen I
 Updater "No" answer (12-28 16:35, user: "run it"): PASS. Offer shown for a fake v0.1.1, answered No, game ran 73 s at 59.98 VBlank/s, 534 files unchanged, none added or removed.
 False-alarm report sent to Microsoft (12-28 16:43, the user solved the captcha and submitted): submission 5ffcaf02-84b3-4918-9844-90320bc9ad89, status Submitted, determination pending (cloud still says Trojan:Script/Wacatac.C!ml for the zip; definitions 1.469.11.0). https://www.microsoft.com/en-us/wdsi/submission/5ffcaf02-84b3-4918-9844-90320bc9ad89
 Release v0.1.0 (beta) created on the PRIVATE repo (12-28, asset digest = zip 97e1b0fe...; antivirus note with the submission in the notes). Defender custom scan of the zip and tools on this PC: no threats (definitions 1.469.7.0). User: "Wait for Microsoft" before making it public.
+Microsoft's answer (read from the submission page 12-29): Completed; "do not meet our criteria for malware or
+potentially unwanted applications. The detection has been removed." The wait before going public is over (going public
+is still the user's call). Release v0.1.0 antivirus note updated the same day (repo still private, zip unchanged).
+VirusTotal re-scan requested 12-29 stayed queued, so its stored report (12-28: Microsoft flag) was not refreshed.
