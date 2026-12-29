@@ -93,3 +93,12 @@ while files are copying as invalid.
 
 - Checks before the commit: wide_2d OFF replay of the five captures is byte-identical; Codex round 2 "No issues" (name-tag
   limit accepted). Result: enemy card PASS (run 83); name tags UNVERIFIED (queued for the user's eye).
+
+## Offline check of 32 saved screens (2026-12-29)
+- FAIL: a large panel over the top-left banner (bugcapture 1798388930) comes apart: its corner pieces are moved to the left
+  edge with the banner (white square on the banner, left strip offset). Fixed the same day: draws after a dark,
+  see-through whole-screen sprite are a pop-up, narrowed about the screen centre until the banner is drawn again; only
+  this capture changes in the replay. Solid and tinted whole-screen sprites are in every battle frame and do not count.
+- Minor: map screen, the two upper bars reach the right screen edge while the lower ones stop at the 4:3 box.
+- Results, experience, load, title and battle HUD frames: shapes as at 4:3. Dialog and name-tag text does not show in the
+  replay with or without wide_2d, so text placement was not checked. Movies are not judged by this method.

@@ -15,7 +15,7 @@ namespace kessen2::wide2d
         constexpr float kWidth = 640.0f;
         constexpr uint32_t kScreenFbw = 10u;  // FRAME's width field of the two display buffers (640 pixels)
         constexpr float kIcon = 32.0f;        // a picture this small is never a screen effect (the button icons)
-        constexpr uint8_t kOnScreen = 1, kFromCopy = 2, kFromFrame = 4, kFromOffscreen = 8;
+        constexpr uint8_t kOnScreen = 1, kFromCopy = 2, kFromFrame = 4, kFromOffscreen = 8, kClipped = 16;
         constexpr float kBarTall = 200.0f;    // a screen-wide draw lower than this is a title bar, not a fade
         constexpr float kTall = 440.0f;       // a draw this high is a background tile
         constexpr size_t kMaxClustered = 1024; // a 2D packet holds about 200 draws
@@ -48,6 +48,8 @@ namespace kessen2::wide2d
             // Buffers narrower than the screen the game has ever drawn into (the battle's minimap goes through one).
             uint64_t offscreenBases[8] = {};
             uint32_t fbw[2] = {kScreenFbw, kScreenFbw}; // FRAME's width per context
+            bool clipped[2] = {false, false}; // the context's clip rectangle is smaller than the screen
+            uint32_t rgba = 0;                // RGBAQ's colour: a flat sprite takes its last vertex's
             uint64_t blit = 0; // BITBLTBUF
             // Per path: bytes of a tag's data still to come. A tag can run on into the next packet (a PATH2 upload
             // over two VIF1 DIRECTs), and those bytes are not GIF tags.
@@ -56,6 +58,10 @@ namespace kessen2::wide2d
             uint32_t hudVsync = 0;   // when
             uint32_t bannerVsync = 0; // when the banner itself was last drawn
             uint32_t closedVsync = 0; // when a frame's groups were last closed
+            // This frame has dimmed the battle: what follows is a pop-up, not corner HUD (which is drawn before).
+            // Good for the frame it was set in (two VBlanks), so it cannot reach a next frame without a banner.
+            bool dimSet = false;
+            uint32_t dimVsync = 0;
             // In a battle, what is drawn away from the corners, grouped: this frame's so far and the last frame's.
             // The game sends each letter as a packet of its own, so a tag is only known whole a frame later.
             std::vector<Box> groups, lastGroups;
@@ -71,6 +77,7 @@ namespace kessen2::wide2d
             uint64_t tex;          // TEX0 in force at this vertex
             float x, y;      // screen pixels
             uint8_t flags = 0; // kOnScreen etc, as things stood when the vertex was sent
+            uint32_t rgba = 0;
         };
 
         struct Draw
@@ -80,6 +87,8 @@ namespace kessen2::wide2d
             uint32_t prim;
             bool offscreenTex = false; // shows a buffer the game rendered into: in a battle, the minimap
             bool iconTex = false;      // a small picture from the icon sheet (a display buffer's memory)
+            bool clipped = false;      // drawn through a clip rectangle smaller than the screen
+            uint32_t rgba = 0;         // a sprite's colour
         };
 
         // A shape that shows the screen: left where the game put it. The button icons' sheet lies in the second
@@ -118,6 +127,8 @@ namespace kessen2::wide2d
         // A register that sets up state, from A+D or REGLIST.
         void noteState(uint32_t reg, uint64_t value)
         {
+            if (reg == 1u) // RGBAQ
+                g_state.rgba = static_cast<uint32_t>(value);
             if (reg == 0x18u || reg == 0x19u) // XYOFFSET_1 / _2
                 g_state.offset[reg - 0x18u] = static_cast<uint32_t>(value & 0xFFFFu) |
                                               (static_cast<uint32_t>((value >> 32) & 0xFFFFu) << 16);
@@ -419,13 +430,27 @@ namespace kessen2::wide2d
             return g_state.hudSeen && g_vsync.load(std::memory_order_relaxed) - g_state.hudVsync <= kHudLifetime;
         }
 
+        // Dark and see-through. The game also lays solid and tinted whole-screen sprites over every battle frame.
+        bool isDimming(uint32_t rgba)
+        {
+            const uint32_t alpha = rgba >> 24;
+            return alpha > 0u && alpha < 0x80u && (rgba & 0xC0C0C0u) == 0u;
+        }
+
+        bool isDimmed()
+        {
+            return g_state.dimSet && g_vsync.load(std::memory_order_relaxed) - g_state.dimVsync < 2u;
+        }
+
         // Where a draw is narrowed to. Outside battle: the centre, so map and menus keep their 4:3 layout in the
         // middle. In a battle the corner HUD goes to the edges, judged draw by draw (they come one to a packet), and
         // the rest keeps its group's centre: a unit's name tag is already placed over it by the widened 3D view.
         // `battle` is read once per packet: draws of one group must not split because a VBlank ticked between them.
-        float anchorFor(bool battle, float x0, float x1, float y0, float y1, bool drawn = true)
+        float anchorFor(bool battle, bool dimmed, float x0, float x1, float y0, float y1, bool drawn = true)
         {
-            if (!battle)
+            // Under the dimming it is a pop-up, placed as a menu is, from its first frame: its corner tile lies
+            // where the banner does.
+            if (!battle || dimmed)
                 return kWidth / 2.0f;
             // The unit banner and the unit card under it (top left).
             if (x1 <= 230.0f && y1 <= 120.0f)
@@ -490,6 +515,8 @@ namespace kessen2::wide2d
                             {
                                 const uint8_t f = s.vertices[k].flags;
                                 const bool textured = (prim >> 4) & 1u;
+                                d.clipped = d.clipped || (f & kClipped);
+                                d.rgba = s.vertices[k].rgba; // the last one's
                                 left = left || !(f & kOnScreen) || (textured && isScreenEffect(d, f));
                                 // The minimap: a turned picture (a strip with ST) from where an off-screen buffer was.
                                 d.offscreenTex = d.offscreenTex || (textured && (prim & 7u) == 4u && !((prim >> 8) & 1u) &&
@@ -508,10 +535,11 @@ namespace kessen2::wide2d
                     const uint8_t flags = static_cast<uint8_t>(
                         (g_state.fbw[ctx] == kScreenFbw ? kOnScreen : 0) | (baseIn(g_state.copyBases, tbp) ? kFromCopy : 0) |
                         (baseIn(g_state.frameBases, tbp) ? kFromFrame : 0) |
-                        (baseIn(g_state.offscreenBases, tbp) ? kFromOffscreen : 0));
+                        (baseIn(g_state.offscreenBases, tbp) ? kFromOffscreen : 0) | (g_state.clipped[ctx] ? kClipped : 0));
                     s.vertices.push_back(
                         {at, uvAt, stAt, tex0[ctx], (static_cast<int>(v & 0xFFFFu) - static_cast<int>(off & 0xFFFFu)) / 16.0f,
                          (static_cast<int>((v >> 16) & 0xFFFFu) - static_cast<int>(off >> 16)) / 16.0f, flags});
+                    s.vertices.back().rgba = g_state.rgba;
                 };
                 if (flg == 0u) // packed: state, and vertices written as A+D data (the march arrows)
                 {
@@ -535,16 +563,22 @@ namespace kessen2::wide2d
                                 xyz(i, a);
                             else if (reg == 6u || reg == 7u)
                                 tex0[reg - 6u] = a;
-                            else if ((reg == 0x40u || reg == 0x41u) && path == 2) // SCISSOR_1 / _2
+                            else if (reg == 0x40u || reg == 0x41u) // SCISSOR_1 / _2
                             {
-                                if (g_state.fbw[reg - 0x40u] != kScreenFbw)
-                                    ; // an off-screen buffer's clip rectangle
+                                g_state.clipped[reg - 0x40u] =
+                                    (a & 0x7FFu) > 0u || ((a >> 16) & 0x7FFu) + 1u < static_cast<uint32_t>(kWidth) ||
+                                    ((a >> 32) & 0x7FFu) > 0u || ((a >> 48) & 0x7FFu) + 1u < 448u;
+                                if (path != 2 || g_state.fbw[reg - 0x40u] != kScreenFbw)
+                                    ; // an off-screen buffer's clip rectangle, or not PATH2's to move
                                 else if ((a & 0x7FFu) > 0u || ((a >> 16) & 0x7FFu) + 1u < static_cast<uint32_t>(kWidth))
                                     s.scissors.push_back(i);
                             }
                             else
                                 noteState(reg, a);
                         }
+                        else if (r == 1u) // RGBAQ, a byte in each word
+                            g_state.rgba = data[i] | (data[i + 4] << 8) | (data[i + 8] << 16) |
+                                           (static_cast<uint32_t>(data[i + 12]) << 24);
                         else if (r == 0u)
                         {
                             emit();
@@ -617,6 +651,14 @@ namespace kessen2::wide2d
         uint8_t *out = s.out.data();
         // Sort the draws: unit markers (narrowed in place), left alone, background tiles (centred), the rest (grouped).
         size_t kept = 0;
+        size_t dimAt = SIZE_MAX; // how many of the kept draws come before the dimming, if this packet has it
+        uint32_t dimByte = UINT32_MAX;
+        bool dimmed = false; // at this place in the packet; read once, so a VBlank inside it changes nothing
+        const auto dim = [&dimmed] {
+            dimmed = true;
+            g_state.dimSet = true;
+            g_state.dimVsync = g_vsync.load(std::memory_order_relaxed);
+        };
         std::vector<Draw> tiles, arrows, cut;
         for (Draw d : s.draws)
         {
@@ -638,7 +680,15 @@ namespace kessen2::wide2d
             // on it stay in place.
             if (screenWide && d.y1 - d.y0 >= kBarTall &&
                 ((d.prim & 7u) != 6u || (d.x0 >= -1.0f && d.x1 <= kWidth + 1.0f)))
+            {
+                // A flat, blended sprite over the whole screen in a battle: the dimming under a pop-up.
+                if (fade && !d.clipped && (d.prim & 0x57u) == 0x46u && isDimming(d.rgba) && dimAt == SIZE_MAX)
+                {
+                    dimAt = kept; // takes effect at this place in the packet, below
+                    dimByte = s.vertices[d.first].xyzAt;
+                }
                 continue; // clears, fades, movie frames, backgrounds
+            }
             const bool tall = d.y1 - d.y0 >= kTall;
             if (!tall && (d.x0 < 0.0f || d.x1 > kWidth) && (isFlatArt(data, s, d) || isSmallMark(s, d)))
             {
@@ -690,6 +740,9 @@ namespace kessen2::wide2d
                 for (int j = i + 1; j < n; ++j)
                 {
                     const Draw &a = s.draws[i], &b = s.draws[j];
+                    // Not across the dimming: a pop-up's tile over the banner is no part of the banner's group.
+                    if ((static_cast<size_t>(i) < dimAt) != (static_cast<size_t>(j) < dimAt))
+                        continue;
                     if (a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1)
                         s.parent[root(s.parent, j)] = root(s.parent, i);
                 }
@@ -712,6 +765,7 @@ namespace kessen2::wide2d
                 g_state.hudSeen = true;
                 g_state.hudVsync = g_vsync.load(std::memory_order_relaxed);
                 g_state.bannerVsync = g_state.hudVsync;
+                g_state.dimSet = false; // the banner starts the HUD: nothing has dimmed it yet
                 closeGroups(g_state.hudVsync);
                 break; // every draw of the banner's group shares its box: once a frame
             }
@@ -737,24 +791,30 @@ namespace kessen2::wide2d
             g_state.lastGroups.clear();
             g_state.map = {0.0f, -1.0f, 0.0f, -1.0f}; // the next battle's map is not this one's
         }
+        const bool dimmedBefore = battle && isDimmed(); // by an earlier packet of this frame
+        dimmed = dimmedBefore;
         for (int i = 0; i < n; ++i)
         {
             const Draw &g = boxes[root(s.parent, i)];
             float anchor = kWidth / 2.0f;
             const Draw &d = s.draws[i];
             const Box &map = g_state.map;
-            if (battle && d.offscreenTex)
+            if (battle && static_cast<size_t>(i) == dimAt)
+                dim();
+            if (battle && !dimmed && d.offscreenTex)
             {
                 anchor = kWidth; // the minimap
                 g_state.map = {d.x0, d.x1, d.y0, d.y1};
             }
-            else if (battle && d.iconTex && map.x1 >= map.x0 && d.x0 >= map.x0 - kMapMargin && d.x1 <= map.x1 + kMapMargin &&
+            else if (battle && !dimmed && d.iconTex && map.x1 >= map.x0 && d.x0 >= map.x0 - kMapMargin && d.x1 <= map.x1 + kMapMargin &&
                      d.y0 >= map.y0 - kMapMargin && d.y1 <= map.y1 + kMapMargin)
                 anchor = kWidth; // a mark on it
             else if (s.draws.size() <= kMaxClustered)
-                anchor = anchorFor(battle, g.x0, g.x1, g.y0, g.y1);
+                anchor = anchorFor(battle, dimmed, g.x0, g.x1, g.y0, g.y1);
             narrow(s.draws[i], anchor);
         }
+        if (battle && dimAt == static_cast<size_t>(n)) // the dimming came last
+            dim();
         if (!battle) // in a battle they are left alone, like any other draw that starts off screen
             for (const Draw &d : arrows)
                 placeArrow(out, s, d, scale);
@@ -778,7 +838,8 @@ namespace kessen2::wide2d
             const float y0 = static_cast<float>((v >> 32) & 0x7FFu), y1 = static_cast<float>((v >> 48) & 0x7FFu) + 1.0f;
             if (y1 > 448.0f) // taller than the screen: an off-screen buffer's (the minimap's 512x512)
                 continue;
-            const float anchor = anchorFor(battle, x0, x1, y0, y1, false);
+            const bool under = dimmedBefore || (battle && at > dimByte);
+            const float anchor = anchorFor(battle, under, x0, x1, y0, y1, false);
             const long n0 = std::clamp(static_cast<long>(std::floor(anchor + (x0 - anchor) * scale)), 0l, 0x7FFl);
             const long n1 = std::clamp(static_cast<long>(std::ceil(anchor + (x1 - anchor) * scale)) - 1, n0, 0x7FFl);
             write64(out + at, (v & ~0x07FF07FFull) | static_cast<uint64_t>(n0) | (static_cast<uint64_t>(n1) << 16));
