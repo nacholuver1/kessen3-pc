@@ -1524,3 +1524,10 @@ title screen, ini line and mc0 marker kept, no .old left. Not exercised in these
 - Listings checked 12-29 after 0.3.0: none showed it (RecompLauncher and recomp.fyi 0.1.0; PlayPorted Alpha, no release;
   Quiver not listed; Recompendium not confirmed, issue #166 unanswered). PlayPorted correction (status Beta) sent by the
   user 12-29 ("Sent. Thank you."). Re-check in a few days. Local only.
+
+## Next release (user, 12-29: "publish the corrected known issues with next release")
+Goes out with the release, not before. In the next release notes, Known issues keeps only: first few battles only /
+duels and later chapters untested; sound modes and Japanese voices not judged by ear. Drop the blank Yes/No and button
+pictures, the 16:9 grey patch and name tags, the slowdown with extras, Battle Detail switching itself off, and the soft
+menu words. README.md and docs/README-release.md are already edited (uncommitted). Also due then: the Cheats page.
+- 12-29 (user, after the side-marker fix): "god mode works now". Not yet reported: max gold, officer life in hands-on fights.

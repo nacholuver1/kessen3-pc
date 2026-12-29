@@ -642,6 +642,8 @@ int main(int argc, char *argv[])
     setEnv(s.battleDetail, "K3_BATTLE_DETAIL", "1"); // read when the game's overrides are installed
     setEnv(s.softShadows, "K3_SOFT_SHADOWS", "1");
     setEnv(s.viewDistance, "K3_VIEW_DISTANCE", "1");
+    setEnv(s.cheatGold, "K3_CHEAT_GOLD", "1");
+    setEnv(s.cheatGodMode, "K3_CHEAT_GOD_MODE", "1");
     setEnv(s.sharpening, "K2_GS_SHARPEN", "1");
     setEnv(s.presentNewOnly, "PS2X_PRESENT_NEW_ONLY", "1");
     setEnv(s.diagnostics, "PS2X_PERF_LOG", "1"); // early_env.cpp has already done this for the parts that read it at load

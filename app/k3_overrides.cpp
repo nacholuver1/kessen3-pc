@@ -4,6 +4,7 @@
 #include "kessen2_overrides.h"
 
 #include "battle_detail.h"
+#include "cheats.h"
 #include "game_overrides.h"
 #include "ground_order.h"
 #include "player.h"
@@ -389,15 +390,132 @@ namespace
         std::cout << "[kessen3] view distance: " << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
     }
 
+    // Cheats (settings cheat_gold, cheat_god_mode; app/cheats.h). Gold: the reader answers the game's maximum and
+    // purchases are dropped, so the real amount stays in the save. God mode: a unit's soldiers are filled when the
+    // unit update looks up its army entry, and the officer's life once a picture in the hands-on fights.
+    constexpr uint32_t kGoldRead = 0x00188B50u;    // K3-ADDR-OK: a0 = purse
+    constexpr uint32_t kGoldAdd = 0x00188B00u;     // K3-ADDR-OK: a0 = purse, a1 = signed amount
+    constexpr uint32_t kArmyLookup = 0x001BC150u;  // K3-ADDR-OK: returns the army entry
+    constexpr uint32_t kArmyLookupFromUpdate = 0x001EE2BCu; // K3-ADDR-OK: its return in the unit update; s2 = unit
+    PS2Runtime::RecompiledFunction g_goldReadOriginal = nullptr, g_goldAddOriginal = nullptr, g_armyOriginal = nullptr;
+    PS2Runtime::RecompiledFunction g_lifeFlipA = nullptr, g_lifeFlipB = nullptr;
+
+    void goldRead(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc != kGoldRead || kessen3::cheats::goldReaderSeesReal(getRegU32(ctx, 31)))
+        {
+            g_goldReadOriginal(rdram, ctx, runtime);
+            return;
+        }
+        ctx->r[2] = _mm_set_epi64x(0, kessen3::cheats::kGold);
+        ctx->pc = getRegU32(ctx, 31);
+    }
+
+    void goldAdd(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc != kGoldAdd || !kessen3::cheats::goldSpend(getRegU32(ctx, 5)))
+        {
+            g_goldAddOriginal(rdram, ctx, runtime);
+            return;
+        }
+        ctx->pc = getRegU32(ctx, 31);
+    }
+
+    void armyLookup(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const bool fromUpdate = ctx->pc == kArmyLookup && getRegU32(ctx, 31) == kArmyLookupFromUpdate;
+        const uint32_t unit = getRegU32(ctx, 18);
+        g_armyOriginal(rdram, ctx, runtime);
+        if (!fromUpdate || ctx->pc != kArmyLookupFromUpdate)
+            return;
+        const uint8_t *p = guestRange(rdram, unit + 4u, 2u);
+        uint16_t number = 0xFFFFu;
+        if (p)
+            std::memcpy(&number, p, sizeof(number));
+        if (kessen3::cheats::fillMembers(rdram, getRegU32(ctx, 2))) // the player's side only
+        {
+            static bool said[256] = {}; // game thread only; one line per unit number
+            if (number < 256u && !said[number])
+            {
+                said[number] = true;
+                std::cout << "[kessen3] god mode: acting on troops (unit " << number << ")" << std::endl;
+            }
+        }
+    }
+
+    void fillOfficerLife(uint8_t *rdram)
+    {
+        static bool said = false; // game thread only
+        if (kessen3::cheats::fillLife(rdram) && !said)
+        {
+            said = true;
+            std::cout << "[kessen3] god mode: acting on officer life" << std::endl;
+        }
+    }
+
+    void lifeFlipA(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc == 0x0013C7E0u) // K3-ADDR-OK: once a picture, not on a resumption
+            fillOfficerLife(rdram);
+        g_lifeFlipA(rdram, ctx, runtime);
+    }
+
+    void lifeFlipB(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (ctx->pc == 0x0013C8C0u) // K3-ADDR-OK: once a picture, not on a resumption
+            fillOfficerLife(rdram);
+        g_lifeFlipB(rdram, ctx, runtime);
+    }
+
+    // The function now at an address, when the boot ELF's code there is the one the hook was written for.
+    PS2Runtime::RecompiledFunction hookable(PS2Runtime &runtime, uint32_t begin, uint32_t end, uint32_t hash)
+    {
+        return codeMatches(runtime, begin, end, hash) && runtime.hasFunction(begin) ? runtime.lookupFunction(begin) : nullptr;
+    }
+
+    void installCheatGold(PS2Runtime &runtime)
+    {
+        if (!switchedOn("K3_CHEAT_GOLD")) // setting cheat_gold
+            return;
+        g_goldReadOriginal = hookable(runtime, kGoldRead, 0x00188B58u, 0x577292BAu); // K3-ADDR-OK
+        g_goldAddOriginal = hookable(runtime, kGoldAdd, 0x00188B38u, 0x38B87852u);   // K3-ADDR-OK
+        bool ok = g_goldReadOriginal && g_goldAddOriginal && runtime.replaceFunction(kGoldAdd, goldAdd);
+        if (ok && !runtime.replaceFunction(kGoldRead, goldRead))
+        {
+            runtime.replaceFunction(kGoldAdd, g_goldAddOriginal); // both or neither
+            ok = false;
+        }
+        std::cout << "[kessen3] cheat gold: " << (ok ? "installed" : "NOT installed (code does not match)") << std::endl;
+    }
+
+    // After installBattleDetail: the two picture senders may already be hooked, and are chained.
+    void installCheatGodMode(PS2Runtime &runtime)
+    {
+        if (!switchedOn("K3_CHEAT_GOD_MODE")) // setting cheat_god_mode
+            return;
+        g_armyOriginal = hookable(runtime, kArmyLookup, 0x001BC1A8u, 0x79AF8F97u); // K3-ADDR-OK
+        const bool troops = g_armyOriginal && runtime.replaceFunction(kArmyLookup, armyLookup);
+        std::cout << "[kessen3] god mode troops: " << (troops ? "installed" : "NOT installed (code does not match)") << std::endl;
+        g_lifeFlipA = hookable(runtime, 0x0013C7E0u, 0x0013C8BCu, 0x91452B60u); // K3-ADDR-OK
+        g_lifeFlipB = hookable(runtime, 0x0013C8C0u, 0x0013CC1Cu, 0x4E6D59F2u); // K3-ADDR-OK
+        bool life = g_lifeFlipA && g_lifeFlipB && runtime.replaceFunction(0x0013C7E0u, lifeFlipA); // K3-ADDR-OK
+        if (life && !runtime.replaceFunction(0x0013C8C0u, lifeFlipB)) // K3-ADDR-OK
+        {
+            runtime.replaceFunction(0x0013C7E0u, g_lifeFlipA); // K3-ADDR-OK: both or neither
+            life = false;
+        }
+        std::cout << "[kessen3] god mode officer life: " << (life ? "installed" : "NOT installed (code does not match)") << std::endl;
+    }
+
     struct Override
     {
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
     // Overrides are added only with the run evidence that found the need (docs/plan.md). Three so far, plus the
-    // two widescreen ones above, battle detail, soft shadows and view distance (all installed only when asked for).
-    constexpr size_t kOverrideCount = 9; // call sites: three always, two widescreen, soft shadows, view distance, battle detail (install loop, rollback)
-    static_assert(kOverrideCount == 9, "update this count and docs/plan.md when adding an override");
+    // two widescreen ones above, battle detail, soft shadows, view distance and the two cheats (only when asked for).
+    constexpr size_t kOverrideCount = 16; // call sites: as before plus the cheats' (gold 3 with rollback, god mode 3)
+    static_assert(kOverrideCount == 16, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
@@ -454,6 +572,8 @@ namespace
         installBattleDetail(runtime);
         installSoftShadows(runtime);
         installViewDistance(runtime);
+        installCheatGold(runtime);
+        installCheatGodMode(runtime);
     }
 }
 

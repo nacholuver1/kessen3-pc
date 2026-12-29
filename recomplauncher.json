@@ -420,6 +420,52 @@
       }
     },
     {
+      "id": "cheat_gold",
+      "label": "Max gold",
+      "group": "Cheats",
+      "help": "Gold shows 999,999 and purchases cost nothing. Off brings your real amount back.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "cheat_gold": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "cheat_gold": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "cheat_gold": "off"
+      }
+    },
+    {
+      "id": "cheat_god_mode",
+      "label": "God mode (experimental)",
+      "group": "Cheats",
+      "help": "Your soldiers and officer do not weaken. A save made mid-battle may keep the numbers.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "cheat_god_mode": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "cheat_god_mode": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "cheat_god_mode": "off"
+      }
+    },
+    {
       "id": "renderer",
       "label": "Graphics API",
       "group": "Display",

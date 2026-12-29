@@ -174,10 +174,10 @@ namespace kessen2
         }
 
         // ---- rows ----
-        enum Page { kMain, kKeys, kPad, kGfx, kMouse };
+        enum Page { kMain, kKeys, kPad, kGfx, kMouse, kCheats };
 
         enum MainRow { kStart, kAspect, kWide2d, kDisplay, kResolution, kGraphics, kMovies, kAiMovies, kHdTextures, kFps, kVsync, kFrameGen, kDiag,
-                       kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kImportSave, kLauncherRow, kUpdates, kUiScale, kLogs, kShots, kReset, kQuit,
+                       kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kCheatsRow, kImportSave, kLauncherRow, kUpdates, kUiScale, kLogs, kShots, kReset, kQuit,
                        kMainRows };
         enum GfxRow { gUpscale, gRenderer, gAntiAliasing, gFilter, gAniso, gEdgeAA, gSharpen, gScaling, gTvLook, gBrightness,
                       gContrast, gSaturation, gViewDistance, gBattleDetail, gSoftShadows, gButtonIcons, gMenuFont, gBack, kGfxRows };
@@ -266,6 +266,50 @@ namespace kessen2
         }
         int indexIn(const char *const (&arr)[3], const std::string &v) { for (int i = 0; i < 3; ++i) if (v == arr[i]) return i; return 0; }
         int indexIn(const char *const (&arr)[4], const std::string &v) { for (int i = 0; i < 4; ++i) if (v == arr[i]) return i; return 0; }
+
+        // The cheats page: every cheat switch, Back.
+        enum CheatRows { cGold, cGodMode, cBack, kCheatRows };
+
+        std::string cheatLabel(int r)
+        {
+            switch (r)
+            {
+            case cGold: return "Max Gold";
+            case cGodMode: return "God Mode";
+            default: return "Back";
+            }
+        }
+
+        std::string cheatValue(const Settings &s, int r)
+        {
+            switch (r)
+            {
+            case cGold: return s.cheatGold ? "On" : "Off";
+            case cGodMode: return s.cheatGodMode ? "On" : "Off";
+            default: return "";
+            }
+        }
+
+        const char *cheatNote(int r)
+        {
+            switch (r)
+            {
+            case cGold: return "Gold shows 999,999 and purchases cost nothing. Off brings your real amount back.";
+            case cGodMode: return "Experimental: your soldiers and officer do not weaken. A save made mid-battle may keep the numbers.";
+            default: return "Back to the main page.";
+            }
+        }
+
+        void changeCheat(Settings &s, int r)
+        {
+            if (r == cGold)
+                s.cheatGold = !s.cheatGold;
+            else if (r == cGodMode)
+                s.cheatGodMode = !s.cheatGodMode;
+            else
+                return;
+            save(s);
+        }
 
         std::string gfxLabel(int r)
         {
@@ -456,6 +500,7 @@ namespace kessen2
             case kController: return "Controller Bindings";
             case kMouseRow: return "Mouse";
             case kRumble: return "Rumble";
+            case kCheatsRow: return "Cheats";
             case kImportSave: return "Import Save";
             case kLauncherRow: return "Show Launcher at Start";
             case kUpdates: return "Check for Updates";
@@ -515,7 +560,7 @@ namespace kessen2
             case kLauncherRow: return s.launcher ? "On" : "Off";
             case kUpdates: return s.checkUpdates ? "On" : "Off";
             case kUiScale: return std::to_string(s.uiScale) + "%";
-            case kKeyboard: case kController: case kGraphics: case kMouseRow: case kImportSave: return ">";
+            case kKeyboard: case kController: case kGraphics: case kMouseRow: case kCheatsRow: case kImportSave: return ">";
             default: return "";
             }
         }
@@ -539,7 +584,7 @@ namespace kessen2
                                                                         : "Start the game with these settings.";
             case kAspect:
                 return s.aspect == "4:3" ? "The game's own shape. Wider shapes widen the 3D view."
-                                         : "Widens the 3D view (experimental). Known: a grey patch by the sea in battle 1.";
+                                         : "Widens the 3D view (experimental).";
             case kWide2d:
                 return "Keeps menus and the battle display in shape at wide shapes. Experimental: duel and later screens unchecked.";
             case kDisplay: return "Borderless fills the screen as a window; Fullscreen takes the display. Alt+Enter switches in game.";
@@ -578,6 +623,8 @@ namespace kessen2
             case kController: return "Choose the controller button for each PS2 button.";
             case kMouseRow: return "Use the mouse as a stick and buttons, beside the keyboard.";
             case kRumble: return "Controller vibration (Xbox-style controllers).";
+            case kCheatsRow:
+                return s.cheatGold || s.cheatGodMode ? "Max gold and god mode. At least one is on." : "Max gold and god mode. All off.";
             case kImportSave: return "Brings your save over from a PS2 memory card image (PCSX2 .ps2) or a PSU file. US release only.";
             case kLauncherRow: return "Off: the game starts at once. Start with --launcher to see this screen again.";
             case kUpdates: return "Ask GitHub at start whether there is a newer version. You are asked before anything changes.";
@@ -671,6 +718,7 @@ namespace kessen2
             case kVsync: s.vsync = !s.vsync; break;
             case kFrameGen: s.presentNewOnly = !s.presentNewOnly; break;
             case kRumble: s.rumble = !s.rumble; break;
+            case kCheatsRow: if (enter || dir > 0) { st.page = kCheats; st.sel = 0; } return 0;
             case kLauncherRow: s.launcher = !s.launcher; break;
             case kUpdates: s.checkUpdates = !s.checkUpdates; break;
             case kUiScale:
@@ -734,7 +782,7 @@ namespace kessen2
 
         int rowCount(const State &st)
         {
-            return st.page == kMain ? kMainRows : st.page == kGfx ? kGfxRows : st.page == kMouse ? kMouseRowCount : st.page == kKeys ? kInCount + 2 : kPadButtonInputs + 2;
+            return st.page == kMain ? kMainRows : st.page == kGfx ? kGfxRows : st.page == kCheats ? kCheatRows : st.page == kMouse ? kMouseRowCount : st.page == kKeys ? kInCount + 2 : kPadButtonInputs + 2;
         }
 
         // A key or button pressed this frame for a binding capture; 0 none.
@@ -1034,6 +1082,16 @@ namespace kessen2
                     else if (dir != 0)
                         changeGfx(s, st.sel, dir);
                 }
+                else if (st.page == kCheats)
+                {
+                    if (back || (enter && st.sel == cBack))
+                    {
+                        st.page = kMain;
+                        st.sel = kCheatsRow;
+                    }
+                    else if (dir != 0)
+                        changeCheat(s, st.sel);
+                }
                 else if (st.page == kMouse)
                 {
                     if (back || (enter && st.sel == mBack))
@@ -1098,7 +1156,7 @@ namespace kessen2
             glowTitle("KESSEN III", cx, 34.0f * u, 92.0f * u);
             const float subY = 132.0f * u;
             const std::string sub = st.page == kMain ? "P C" : st.page == kGfx ? "G R A P H I C S"
-                                    : st.page == kKeys ? "K E Y B O A R D" : st.page == kMouse ? "M O U S E" : "C O N T R O L L E R";
+                                    : st.page == kCheats ? "C H E A T S" : st.page == kKeys ? "K E Y B O A R D" : st.page == kMouse ? "M O U S E" : "C O N T R O L L E R";
             const float subW = textWidth(g_font, sub, 24.0f * u, 2.0f * u);
             text(g_font, sub, cx - subW * 0.5f, subY, 24.0f * u, kCream, 2.0f * u);
             DrawLineEx({cx - subW * 0.5f - 150.0f * u, subY + 13.0f * u}, {cx - subW * 0.5f - 18.0f * u, subY + 13.0f * u}, 1.5f, kGoldDim);
@@ -1145,6 +1203,12 @@ namespace kessen2
                 {
                     label = gfxLabel(r);
                     value = gfxValue(s, r);
+                    arrows = !value.empty();
+                }
+                else if (st.page == kCheats)
+                {
+                    label = cheatLabel(r);
+                    value = cheatValue(s, r);
                     arrows = !value.empty();
                 }
                 else if (st.page == kMouse)
@@ -1202,6 +1266,8 @@ namespace kessen2
                 note = mainNote(s, st.sel, st);
             else if (st.page == kGfx)
                 note = gfxNote(s, st.sel);
+            else if (st.page == kCheats)
+                note = cheatNote(st.sel);
             else if (st.page == kMouse)
                 note = mouseNote(st.sel);
             else if (st.capture >= 0)

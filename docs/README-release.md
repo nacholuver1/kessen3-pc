@@ -82,13 +82,6 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
 
 ## Known issues
 
-- Sometimes the Yes/No choices and button pictures in the tutorial are blank (the mini-map marker can be missing too),
-  at standard settings or with extras. It lasts until you close the game; the next start is usually fine. Cause not known.
-- At 16:9, a plain grey patch of ground can appear beside the sea in the first battle.
-- At 16:9, unit name tags may sit off centre.
-- With extras on, the game has felt slow at times; this is still being looked into. In one busy battle with the
-  experimental options on, the picture rate fell from 30 to about 20 a second for half a minute. Cause not known.
-- Some menu words still look soft or speckled.
 - Only the first few battles have been played to their end. Duels and later chapters are untested.
 - The mono, stereo and Pro Logic II sound modes and the Japanese voices have not been judged by ear.
 
