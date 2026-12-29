@@ -4,6 +4,8 @@
 
 <a href="https://github.com/nacholuver1/kessen3-pc/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/nacholuver1/kessen3-pc/total?style=flat-square&label=downloads"></a> <a href="https://github.com/nacholuver1/kessen3-pc/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nacholuver1/kessen3-pc?style=flat-square&label=release"></a> <img alt="Windows x64" src="https://img.shields.io/badge/Windows_x64-0078D6?style=flat-square"> <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square"></a>
 
+<a href="https://recomplauncher.com/game/kessen3-pc"><img alt="Get it on RecompLauncher" height="40" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg"></a> <a href="https://playported.com/games/kessen-iii/"><img alt="Listed on PlayPorted" src="https://playported.com/badge.svg"></a>
+
 A native Windows port of **Kessen III** (Koei, PlayStation 2, 2004, US release SLUS-21119), made by statically
 recompiling the game's executable with [PS2Recomp](https://github.com/ran-j/PS2Recomp) and a reimplemented runtime.
 
