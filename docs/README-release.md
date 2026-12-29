@@ -71,7 +71,10 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
 - `display = borderless` or `fullscreen`, `anti_aliasing`, `sharpening`, `sound_engine = pcsx2`.
 - `battle_detail` (the launcher's Graphics page, or `--battle-detail on`): in battles, the detailed soldier and horse
   models out to about 3,000 units instead of 500, and up to 96 soldier figures in 3D instead of 58 (a rider counts
-  twice). At most 48 of them are detailed. Not yet tried in play; it may slow large battles.
+  twice). At most 48 of them are detailed. Barely tested: it may slow large battles, and it switches itself off for
+  a while in very busy scenes.
+- `view_distance` (same page, or `--view-distance on`): battlefields with a short view see farther (15,000 to 20,000
+  units, 20,000 to 23,000). The first battle already has 25,000 and is unchanged. Tried on one battlefield.
 - `soft_shadows` (same page, or `--soft-shadows on`): a smoother, slightly larger round shadow under soldiers. It is
   still the game's kind of blob, not a real shadow. Works with or without the sharper textures.
 - `tv_look` (scanlines, masks, CRT screen), `brightness`, `contrast`, `saturation` and `picture_scaling` (the launcher's
@@ -83,7 +86,8 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
   at standard settings or with extras. It lasts until you close the game; the next start is usually fine. Cause not known.
 - At 16:9, a plain grey patch of ground can appear beside the sea in the first battle.
 - At 16:9, unit name tags may sit off centre.
-- With extras on, the game has felt slow at times; this is still being looked into.
+- With extras on, the game has felt slow at times; this is still being looked into. In one busy battle with the
+  experimental options on, the picture rate fell from 30 to about 20 a second for half a minute. Cause not known.
 - Some menu words still look soft or speckled.
 - Only the first few battles have been played to their end. Duels and later chapters are untested.
 - The mono, stereo and Pro Logic II sound modes and the Japanese voices have not been judged by ear.

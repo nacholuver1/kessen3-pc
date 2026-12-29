@@ -1441,3 +1441,47 @@ digest matches the tested zip; releases/latest returns v0.2.0.
   (kWideIcon). Capture 1798576230 replay: 5 of 5 frames overlapped before, 0 after; 6 captures with that icon change,
   no others. Codex "No issues". Exe built and put in the play copy; not yet seen in live play. Present in 0.2.0.
 - 12-29 ~15:40, user in play: the "Functions" button picture "looks right".
+
+## Draw distance (12-29, side session; reading only, nothing built or launched)
+Builds on docs/detail-study-2026-12-28.md (far-plane table 0x5974C0 x 100, read by 0x293E90; 128 blocks / 2048 cells).
+Added by this pass:
+- Table bytes in the captures: map 0 = 250, map 1 = 200, entries 2-15 = 150. A byte stops at 25,500, so going past that
+  on map 0 needs an override of the reader's result, not the table.
+- The two ground cell buffers are reached only through the pointer table at 0x1DB62E0 (direct address uses: the init
+  0x297C30 alone, by a lui/addiu scan). Slot 1 takes its own pair from the game's allocator (0x2979E0, 0xA0000 bytes).
+- The ground draw (0x298164..) has no cap of its own seen: it loops over the stored cell count and writes one 8-byte
+  reference per cell to the drawing list (4096 cells = 32 KB).
+- So a cap raise looks possible without touching generated code: larger buffers, and the override calling the original
+  builder once per 128 blocks. To check before building: whether the builder can be preempted mid-loop (override
+  return), its buffer toggle (flips once per call), the matching header prefill (0x297C30), where to put the buffers.
+
+### View distance, small version (user, 12-29: "Small version only"). Written before code, build or run.
+- Setting `view_distance` (off by default; launcher "View Distance", `--view-distance on`): an override of 0x293E90 (the
+  one reader of the far table; three callers) returns 20,000 where the game has 15,000 and 23,000 where it has 20,000.
+  25,000 (map 0, the first battle: every battle capture so far) is unchanged. Chosen to stay under 128 blocks at 16:9
+  (study's simulation: 15,000 -> 48-53 blocks, 20,000 -> 83-89, 25,000 -> 125-131). No new
+  ground guard at 4:3 (Codex: 23,000 is under the 25,000 that already fits there). Off: no hook, nothing changes.
+- PASS (needs a save on a battlefield whose log line shows a changed distance; off run and on run, same save, same
+  moments; 4:3 or 16:9 as the user plays):
+  1. Log: "view distance: installed"; "map N far A -> B" with B > A on that battlefield.
+  2. PS2X_WATCH=0x1CB9270,0x1D01C64: on, more blocks than off at the same view; cells under 2048, or the ground-order
+     line shows it acted and no near ground is missing.
+  3. By eye and screenshot pair: ground and scenery visibly farther; no holes or flat blue patches, no new flicker, fog
+     not plainly wrong.
+  4. No crash; no 5 s window under 59 VBlanks/s that the off run lacks at the same spot; median game_fps within 0.5 of
+     off; audio under-runs no more than off.
+  5. Off run: no "view distance" line.
+  Not covered: how the 15,000 / 20,000 maps look has never been seen at any distance.
+- Built 12-29 (app/view_distance.h, hook in app/k3_overrides.cpp, launcher row "View Distance", manifest, README).
+  Codex: 2 rounds, "No issues" (work/codex/view-review*.md; the 4:3 ground guard dropped, map-number log kept). Scaffold
+  check ok. Play copy updated (exe + manifest; previous: work/before-view-1229). NOT run in the game. Not committed.
+- First play (12-29 16:17, user, extras shortcut; view_distance, battle_detail, soft_shadows all on; session
+  2026-12-29_16-17-56_extras): map 46 far 15000 -> 20000; user: "seemed so much better to my eyes". No ground-order
+  lines (never over 128 blocks), no missing-target; 27 windows guest_vps >= 59.9, 0 under-runs. game_fps dipped to
+  19.9-24 for 8 windows (vsync 5122-7229, inferred in the battle); cause not known, no off run. Battle detail switched
+  itself off once (drawing list 807 of 1024 KB; its earlier criteria 2: FAILED). Next: replay with view distance off.
+
+## Release 0.3.0 preparation (12-29, user: "commit and prepare release of everything unreleased"; nothing published)
+Since 0.2.0: View Distance (experimental), Widescreen Menus chapter-map bars and help-bar button icon. User asked for
+"Not now" on the two replays, so the dip stays open and is listed as a known issue. Not launched for this release yet:
+a first start / update test of the zip and a look at the chapter map bars in play.

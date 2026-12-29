@@ -11,6 +11,7 @@
 #include "ps2_runtime_macros.h"
 #include "ps2_stubs.h"
 #include "soft_shadow.h"
+#include "view_distance.h"
 #include "wide2d.h"
 
 #include <algorithm>
@@ -84,6 +85,12 @@ namespace
         g_widescreenInstalled = ok;
     }
 
+    bool switchedOn(const char *name)
+    {
+        const char *v = std::getenv(name);
+        return v && std::strcmp(v, "1") == 0;
+    }
+
     // Widescreen only: the ground cell builder stops at 128 visible blocks, and the list ends with blocks near the
     // camera, so the near ground went missing (docs/plan.md "Blue ground"). Over the limit, give up the farthest
     // blocks instead. The set and count stay (the game clears its marks from this list next frame).
@@ -154,13 +161,13 @@ namespace
             return; // 4:3 lists stay under the limit: nothing is touched
         if (const char *v = std::getenv("K3_GROUND_ORDER"); v && std::strcmp(v, "0") == 0) // on at widescreen
         {
-            std::cout << "[kessen3] widescreen: ground order off (K3_GROUND_ORDER=0)" << std::endl;
+            std::cout << "[kessen3] ground order off (K3_GROUND_ORDER=0)" << std::endl;
             return;
         }
         const bool match = codeMatches(runtime, kGroundCells, kGroundCellsEnd, kGroundCellsHash);
         g_groundOriginal = match && runtime.hasFunction(kGroundCells) ? runtime.lookupFunction(kGroundCells) : nullptr;
         const bool ok = g_groundOriginal && runtime.replaceFunction(kGroundCells, groundCells);
-        std::cout << "[kessen3] widescreen: ground order at 0x296A70: " // K3-ADDR-OK
+        std::cout << "[kessen3] ground order at 0x296A70: " // K3-ADDR-OK
                   << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
     }
 
@@ -280,12 +287,6 @@ namespace
         g_detailHooks[3].original(rdram, ctx, runtime);
     }
 
-    bool switchedOn(const char *name)
-    {
-        const char *v = std::getenv(name);
-        return v && std::strcmp(v, "1") == 0;
-    }
-
     void installBattleDetail(PS2Runtime &runtime)
     {
         if (!switchedOn("K3_BATTLE_DETAIL")) // setting battle_detail
@@ -351,15 +352,52 @@ namespace
         std::cout << "[kessen3] soft shadows: " << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
     }
 
+    // View distance (setting view_distance, app/view_distance.h). The game's reader of its per-map table is a leaf
+    // (no calls, so it cannot be preempted part-way) and returns the distance in f0.
+    constexpr uint32_t kFarReader = 0x00293E90u;     // K3-ADDR-OK
+    constexpr uint32_t kFarReaderEnd = 0x00293EE0u;  // K3-ADDR-OK
+    constexpr uint32_t kFarReaderHash = 0xAEC36761u; // FNV-1a of the boot ELF's function
+    PS2Runtime::RecompiledFunction g_farOriginal = nullptr;
+
+    void farReader(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const uint32_t mapAt = getRegU32(ctx, 28) - 32516u; // the map number the reader uses
+        g_farOriginal(rdram, ctx, runtime);
+        const float game = ctx->f[0], used = kessen3::fartherView(game);
+        ctx->f[0] = used;
+        static uint32_t saidMap = ~0u;
+        static float saidGame = 0.0f;
+        const uint8_t *p = getMemPtr(rdram, mapAt);
+        uint32_t map = 0;
+        if (p)
+            std::memcpy(&map, p, sizeof(map));
+        if (map != saidMap || game != saidGame) // game thread only
+        {
+            saidMap = map;
+            saidGame = game;
+            std::cout << "[kessen3] view distance: map " << map << " far " << game << " -> " << used << std::endl;
+        }
+    }
+
+    void installViewDistance(PS2Runtime &runtime)
+    {
+        if (!switchedOn("K3_VIEW_DISTANCE")) // setting view_distance
+            return;
+        const bool match = codeMatches(runtime, kFarReader, kFarReaderEnd, kFarReaderHash);
+        g_farOriginal = match && runtime.hasFunction(kFarReader) ? runtime.lookupFunction(kFarReader) : nullptr;
+        const bool ok = g_farOriginal && runtime.replaceFunction(kFarReader, farReader);
+        std::cout << "[kessen3] view distance: " << (ok ? "installed" : match ? "FAILED" : "NOT installed (code does not match)") << std::endl;
+    }
+
     struct Override
     {
         uint32_t address;
         PS2Runtime::RecompiledFunction replacement;
     };
     // Overrides are added only with the run evidence that found the need (docs/plan.md). Three so far, plus the
-    // two widescreen ones above, battle detail and soft shadows (all installed only when asked for).
-    constexpr size_t kOverrideCount = 8; // call sites: three always, two widescreen, soft shadows, battle detail (install loop, rollback)
-    static_assert(kOverrideCount == 8, "update this count and docs/plan.md when adding an override");
+    // two widescreen ones above, battle detail, soft shadows and view distance (all installed only when asked for).
+    constexpr size_t kOverrideCount = 9; // call sites: three always, two widescreen, soft shadows, view distance, battle detail (install loop, rollback)
+    static_assert(kOverrideCount == 9, "update this count and docs/plan.md when adding an override");
 
     // sceCdReadDvdDualInfo (libcdvd 3.0, the game's own copy; address in applyKessen3): an S-command RPC to the CDVD module,
     // which the host does not run, so the game's retry loop bound 0x80000593 forever (run 3, 2026-12-21: game thread
@@ -415,6 +453,7 @@ namespace
         installGroundOrder(runtime);
         installBattleDetail(runtime);
         installSoftShadows(runtime);
+        installViewDistance(runtime);
     }
 }
 

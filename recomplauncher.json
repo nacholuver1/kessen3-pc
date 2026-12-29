@@ -304,10 +304,33 @@
       }
     },
     {
+      "id": "view_distance",
+      "label": "View distance (experimental)",
+      "group": "Graphics",
+      "help": "See farther on battlefields that have a short view. The first battle is unchanged. Barely tested; may slow battles.",
+      "choices": [
+        {
+          "label": "Original",
+          "set": {
+            "view_distance": "off"
+          }
+        },
+        {
+          "label": "Farther",
+          "set": {
+            "view_distance": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "view_distance": "off"
+      }
+    },
+    {
       "id": "battle_detail",
       "label": "Battle detail (experimental)",
       "group": "Graphics",
-      "help": "Detailed soldiers and horses farther from the camera, and up to 96 soldier figures in 3D instead of 58. Not yet tried in play; may slow large battles.",
+      "help": "Detailed soldiers and horses farther from the camera, and up to 96 soldier figures in 3D instead of 58. Barely tested; may slow large battles, and switches itself off for a while in very busy scenes.",
       "choices": [
         {
           "label": "Off",

@@ -180,7 +180,7 @@ namespace kessen2
                        kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kImportSave, kLauncherRow, kUpdates, kUiScale, kLogs, kShots, kReset, kQuit,
                        kMainRows };
         enum GfxRow { gUpscale, gRenderer, gAntiAliasing, gFilter, gAniso, gEdgeAA, gSharpen, gScaling, gTvLook, gBrightness,
-                      gContrast, gSaturation, gBattleDetail, gSoftShadows, gButtonIcons, gMenuFont, gBack, kGfxRows };
+                      gContrast, gSaturation, gViewDistance, gBattleDetail, gSoftShadows, gButtonIcons, gMenuFont, gBack, kGfxRows };
 
         // The sharper movies and textures are made by this program run again with a flag, watched from here.
         LauncherStep g_movieStep{L"--make-ai-movies", "sharper movies"};
@@ -283,6 +283,7 @@ namespace kessen2
             case gBrightness: return "Brightness";
             case gContrast: return "Contrast";
             case gSaturation: return "Colour Saturation";
+            case gViewDistance: return "View Distance";
             case gBattleDetail: return "Battle Detail";
             case gSoftShadows: return "Soft Shadows";
             case gButtonIcons: return "Button Icons";
@@ -313,6 +314,7 @@ namespace kessen2
             case gBrightness: return std::to_string(s.brightness * 2) + "%";
             case gContrast: return std::to_string(s.contrast * 2) + "%";
             case gSaturation: return std::to_string(s.saturation * 2) + "%";
+            case gViewDistance: return s.viewDistance ? "Farther" : "Original";
             case gBattleDetail: return s.battleDetail ? "On" : "Off";
             case gSoftShadows: return s.softShadows ? "On" : "Off";
             case gButtonIcons:
@@ -344,7 +346,8 @@ namespace kessen2
             case gBrightness: return "100% is the game's own picture. With high contrast, very low values are lifted.";
             case gContrast: return "100% is the game's own picture.";
             case gSaturation: return "100% is the game's own colour; 0% is black and white.";
-            case gBattleDetail: return "Experimental, untested: detailed soldiers and horses farther out, 96 in 3D. May slow battles.";
+            case gViewDistance: return "Experimental: see farther on some battlefields; the first battle is unchanged. May slow battles.";
+            case gBattleDetail: return "Experimental: detailed soldiers and horses farther out, 96 in 3D. May slow big battles.";
             case gSoftShadows: return "A smoother, slightly larger round shadow under soldiers. A small change, not a real shadow.";
             case gButtonIcons: return "Redrawn button pictures in game. Auto matches your controller; Original keeps the game's own.";
             case gMenuFont: return "Smooth redrawn letters in dialog boxes and captions. Original keeps the game's own.";
@@ -368,6 +371,7 @@ namespace kessen2
             case gAniso: s.anisotropy = kAnisos[cycle(indexIn(kAnisos, s.anisotropy), 5)]; break;
             case gEdgeAA: s.edgeAA = !s.edgeAA; break;
             case gSharpen: s.sharpening = !s.sharpening; break;
+            case gViewDistance: s.viewDistance = !s.viewDistance; break;
             case gBattleDetail: s.battleDetail = !s.battleDetail; break;
             case gSoftShadows: s.softShadows = !s.softShadows; break;
             case gButtonIcons:

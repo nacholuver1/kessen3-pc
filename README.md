@@ -63,7 +63,8 @@ welcome.
 - At 16:9, a plain grey patch of ground can appear beside the sea in the first battle, and unit name tags may sit off
   centre.
 - The red lettering in tutorial text looks fuzzy, and some menu words and the small score numbers look soft.
-- With extras on, the game has felt slow at times.
+- With extras on, the game has felt slow at times. In one busy battle with the experimental options (View Distance,
+  Battle Detail) on, the picture rate fell from 30 to about 20 a second for half a minute.
 - Duels and later chapters are untested. The mono, stereo and Pro Logic II sound modes and the Japanese voices have
   not been judged by ear.
 

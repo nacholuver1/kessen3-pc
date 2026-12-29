@@ -343,6 +343,7 @@ namespace kessen2
             else if (k == "hd_textures" && parseBool(v, b)) s.hdTextures = b;
             else if (k == "battle_detail" && parseBool(v, b)) s.battleDetail = b;
             else if (k == "soft_shadows" && parseBool(v, b)) s.softShadows = b;
+            else if (k == "view_distance" && parseBool(v, b)) s.viewDistance = b;
             else if (k == "voice" && (v == "english" || v == "japanese"))
                 s.voice = v;
             else if (k == "japanese_disc")
@@ -423,6 +424,7 @@ namespace kessen2
           << "hd_textures = " << (s.hdTextures ? "on" : "off") << "         # sharper ground, scenery and characters; make them once first: kessen3 --make-hd-textures --iso <disc.iso>\n"
           << "battle_detail = " << (s.battleDetail ? "on" : "off") << "       # experimental: detailed soldiers to about 3,000 units, 96 in 3D instead of 58\n"
           << "soft_shadows = " << (s.softShadows ? "on" : "off") << "        # a smoother, slightly larger shadow under soldiers\n"
+          << "view_distance = " << (s.viewDistance ? "on" : "off") << "       # experimental: farther view on some battlefields (not the first)\n"
           << "volume = " << s.volume << "              # 0 to 100\n"
           << "sound_engine = " << s.soundEngine << "     # standard, pcsx2 (the PS2's reverb and noise effects)\n"
           << (s.iso.empty() ? std::string() : "iso = \"" + s.iso + "\"\n")

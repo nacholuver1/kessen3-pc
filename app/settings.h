@@ -65,6 +65,7 @@ namespace kessen2
         bool hdTextures = false;                  // 4x textures upscaled on this PC (made by --make-hd-textures)
         bool battleDetail = false;                // experimental: detailed soldiers farther out, 96 3D slots in battle (app/battle_detail.h)
         bool softShadows = false;                 // a smoother, slightly larger blob shadow (app/soft_shadow.h)
+        bool viewDistance = false;                // farther view on battlefields with a short one (app/view_distance.h)
         std::string voice = "english";            // english, japanese (voices from the player's Japanese disc)
         std::string iso;                          // the US disc image the player chose (picker); empty = search beside the program
         std::string japaneseDisc;                 // the Japanese disc image; empty = "Kessen III (Japan).iso" beside the US one

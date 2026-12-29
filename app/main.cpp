@@ -106,7 +106,7 @@ namespace
         "--display", "--resolution", "--internal-resolution", "--renderer", "--anti-aliasing", "--texture-filtering",
         "--anisotropic-filtering", "--edge-aa", "--sharpening", "--volume", "--sound-engine", "--vsync", "--fps-counter",
         "--present-new-only", "--rumble", "--ee-loop-cycles", "--aspect", "--wide-2d", "--hd-textures", "--ai-movies", "--movies",
-        "--tv-look", "--picture-scaling", "--brightness", "--contrast", "--saturation", "--battle-detail", "--soft-shadows", "--check-updates"};
+        "--tv-look", "--picture-scaling", "--brightness", "--contrast", "--saturation", "--battle-detail", "--soft-shadows", "--view-distance", "--check-updates"};
 
     struct WideArgs
     {
@@ -641,6 +641,7 @@ int main(int argc, char *argv[])
     setEnv(s.edgeAA, "K2_GS_EDGEAA", "1");
     setEnv(s.battleDetail, "K3_BATTLE_DETAIL", "1"); // read when the game's overrides are installed
     setEnv(s.softShadows, "K3_SOFT_SHADOWS", "1");
+    setEnv(s.viewDistance, "K3_VIEW_DISTANCE", "1");
     setEnv(s.sharpening, "K2_GS_SHARPEN", "1");
     setEnv(s.presentNewOnly, "PS2X_PRESENT_NEW_ONLY", "1");
     setEnv(s.diagnostics, "PS2X_PERF_LOG", "1"); // early_env.cpp has already done this for the parts that read it at load
