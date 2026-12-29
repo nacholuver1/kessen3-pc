@@ -67,8 +67,7 @@ One PC: Windows 11, AMD Ryzen 7 5700X, NVIDIA GeForce RTX 4070 SUPER, 32 GB of m
 
 ## Building
 Needs Visual Studio 2022, CMake and the PS2Recomp fork in `external/` (a submodule). `tools/clone-check.sh
-<new-folder>` clones, fetches the PCSX2 sources and libraries, configures and builds the program; it has not yet been
-run from start to end. The game code is built from your own disc. Read `CLAUDE.md` first: it lists the hard rules (no
+<new-folder>` clones, fetches the PCSX2 sources and libraries, configures and builds the program. The game code is built from your own disc. Read `CLAUDE.md` first: it lists the hard rules (no
 game data in commits, never edit generated code).
 
 ## License
