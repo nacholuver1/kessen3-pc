@@ -1491,3 +1491,30 @@ a first start / update test of the zip and a look at the chapter map bars in pla
   0.2.0). Defender: no threats. Notes: work/release/release-v0.3.0.md. Play copy has the 0.3.0 exe (previous:
   work/before-030). NOT done: first start of the zip in a clean folder, update test from 0.2.0 (both need the user's OK),
   push and publish.
+
+## Release 0.3.0 tests (12-29; user: "Yes, test it": two game starts in scratch folders) - written before the runs
+Folders D:\k3-work\first030 and upd030 (new); the play copy is not touched. One attempt each, 13 minutes at most.
+1. First start from the 0.3.0 zip with only the disc. PASS: game code builds, title screen in a screenshot, log has
+   "version 0.3.0" or the system header naming it, no error box, no start-error.txt.
+2. Update: released 0.2.0 zip unzipped, local latest030.json (file URL, SHA-256) offering the 0.3.0 zip. PASS: dialog;
+   Yes installs; the new exe (hash = the zip's) restarts and builds; title screen; a kessen3.ini line (volume = 55) and a
+   mc0 marker survive; no .old of user files.
+
+## Cheats: max gold and god mode (12-29; user: "Build those two"; built, NOT run in game)
+Source: public CodeBreaker codes for SLUS-21119, decoded locally (work/cb2dec, gitignored); hooks are our own.
+app/cheats.h + app/k3_overrides.cpp; settings cheat_gold / cheat_god_mode, both off by default; dev build out/kessen3.
+- Gold: the reader 0x188B50 answers 999999 (the game's own cap), "add" 0x188B00 drops negative amounts; the four
+  bonus-multiplier reads get the real number, so the cheat's number is never written to the save.
+- God mode: soldiers of units 0-21 set to the public code's 1000.0 when the unit update looks up its army; officer life
+  words 0xED4EFC/F00 held at 4095 once a picture while both are live. Unverified: that 0-21 is the player's side,
+  that 1000 looks right, that the life words are the officer's. Troop numbers are game state and may enter a save.
+- Checks: offline test of cheats.h passed (work/cb2dec/test_cheats.cpp); scaffold check ok; Codex three rounds,
+  all findings applied.
+Game test, PASS criteria written before any run (needs the user's OK; copy of the save only):
+1. Both off: log has no "cheat"/"god mode" lines. 2. Gold on: log "cheat gold: installed", shop shows 999999, a
+purchase works and does not lower it; off again: the real amount is back. 3. God mode on, first battle: log
+"acting on troops", player units' counts do not fall under attack, enemy counts still do; no crash or odd picture.
+4. God mode in a hands-on fight: log "acting on officer life", life stays full.
+Results (12-29 16:40-17:06): both PASS. First start: game code built (467 s), version 0.3.0 in the build log, title screen,
+no error box or start-error.txt. Update 0.2.0 -> 0.3.0: dialog, install, restart (exe hash = the zip's), build (498 s),
+title screen, ini line and mc0 marker kept, no .old left. Not exercised in these: battle, View Distance, launcher rows.
