@@ -83,9 +83,9 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
   at standard settings or with extras. It lasts until you close the game; the next start is usually fine. Cause not known.
 - At 16:9, a plain grey patch of ground can appear beside the sea in the first battle.
 - At 16:9, unit name tags may sit off centre.
-- The red lettering in tutorial text looks fuzzy, with small ticks on its outlines.
+- With Widescreen Menus on, the title bar and bottom strips of the chapter map stop short of the screen's sides.
 - With extras on, the game has felt slow at times; this is still being looked into.
-- Some menu words and the small score numbers still look soft or speckled.
+- Some menu words still look soft or speckled.
 - Only the first few battles have been played to their end. Duels and later chapters are untested.
 - The mono, stereo and Pro Logic II sound modes and the Japanese voices have not been judged by ear.
 

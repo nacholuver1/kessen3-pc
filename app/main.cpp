@@ -194,7 +194,14 @@ namespace
                 else if (a == "--import-card")
                     opt.importCard = wide.path(i, v);
                 else if (a == "--elf")
+                {
                     opt.elf = wide.path(i, v);
+                    if (opt.elf.empty()) // not the same as no --elf: --import-card would write the default card
+                    {
+                        std::cerr << "[kessen3] --elf: empty path" << std::endl;
+                        return false;
+                    }
+                }
                 else if (a == "--shots-dir")
                     opt.shotsDir = v;
                 else if (a == "--input")
@@ -381,6 +388,11 @@ namespace
             std::cout << "[kessen3] WARNING: " << warning << std::endl;
         return true;
     }
+    // The memory card folder the game run with this --elf (empty: none) uses: mc0 beside its boot ELF.
+    std::filesystem::path cardFolder(const std::filesystem::path &elf)
+    {
+        return (elf.empty() ? kessen2::exeDir() / "game" / "disc" : std::filesystem::absolute(elf).parent_path()) / "mc0";
+    }
 }
 
 int main(int argc, char *argv[])
@@ -410,8 +422,13 @@ int main(int argc, char *argv[])
         kessen2::ImportOptions io;
         io.overwrite = opt.overwriteSave;
         io.backupRoot = kessen2::exeDir() / "backups";
-        const std::filesystem::path card = (std::filesystem::is_regular_file(opt.elf, ec) ? std::filesystem::absolute(opt.elf).parent_path()
-                                                                                          : kessen2::exeDir() / "game" / "disc") / "mc0";
+        if (!opt.elf.empty() && !std::filesystem::is_regular_file(opt.elf, ec)) // never the default card by mistake
+        {
+            std::cout << "The save was not imported: --elf names no file." << std::endl;
+            kessen2::asyncLogFinish();
+            return 1;
+        }
+        const std::filesystem::path card = cardFolder(opt.elf);
         std::string message, error;
         const bool ok = kessen2::importCard(opt.importCard, card, io, message, error);
         std::cout << (ok ? message : "The save was not imported: " + error) << std::endl;
@@ -580,7 +597,7 @@ int main(int argc, char *argv[])
         kessen2::Settings saved = kessen2::loadSettings();
         bool unsaved = false;
         if ((opt.launcher == 1 || saved.launcher) &&
-            !kessen2::runLauncher(saved, opt.iso, !opt.overrides.empty() || opt.spu2Set, unsaved))
+            !kessen2::runLauncher(saved, opt.iso, !opt.overrides.empty() || opt.spu2Set, unsaved, cardFolder(opt.elf)))
         {
             std::cout << "[kessen3] launcher: quit" << std::endl;
             std::cout.flush();
@@ -711,6 +728,9 @@ int main(int argc, char *argv[])
             }
         }
 #endif
+        if (!kessen2::markGameRunning(cardFolder(opt.elf)))
+            return startFailed("the memory card could not be locked. If a save is being imported, start the game again when that has "
+                               "finished; otherwise check that the game's folder can be written to.", playerMode);
         if (!runtime.loadELF(elfNarrow))
         {
             std::cerr << "[kessen3] could not load " << opt.elf.string() << "\n";

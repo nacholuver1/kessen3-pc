@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.24) # LINK_LIBRARY:WHOLE_ARCHIVE
 if(CMAKE_BUILD_TYPE)
     message(FATAL_ERROR "Leave CMAKE_BUILD_TYPE empty (configure with -U CMAKE_BUILD_TYPE); build with --config Release")
 endif()
-project(Kessen3PC VERSION 0.1.0 LANGUAGES C CXX)
+project(Kessen3PC VERSION 0.2.0 LANGUAGES C CXX)
 if(MSVC)
     # /Brepro: the link time is not stamped into the exe (same source, same bytes); /OPT:NOICF as in the other projects (SOP section 6).
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /Brepro /OPT:NOICF")

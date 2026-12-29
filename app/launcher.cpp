@@ -406,6 +406,8 @@ namespace kessen2
             return std::to_string(w) + " x " + std::to_string(h) + "  (" + aspectLabel(float(w) / float(h)) + ")";
         }
 
+        std::filesystem::path g_card; // where Import Save writes
+
         struct State
         {
             Page page = kMain;
@@ -688,7 +690,7 @@ namespace kessen2
                         return 0;
                     ImportOptions io;
                     io.backupRoot = exeDir() / "backups";
-                    const std::filesystem::path card = exeDir() / "game" / "disc" / "mc0"; // as main.cpp's --import-card
+                    const std::filesystem::path &card = g_card;
                     std::string msg, err;
                     if (!importCard(file, card, io, msg, err) && err.rfind(kImportExists, 0) == 0 &&
                         askYesNo("Your memory card already holds this save. Replace it with the one from the file?\n\nThe memory card is backed up to the backups folder first."))
@@ -819,8 +821,9 @@ namespace kessen2
         bool repeatAny(int key, int padButton) { return IsKeyPressed(key) || IsKeyPressedRepeat(key) || padPressed(padButton); }
     }
 
-    bool runLauncher(Settings &s, const std::filesystem::path &iso, bool overridden, bool &unsaved)
+    bool runLauncher(Settings &s, const std::filesystem::path &iso, bool overridden, bool &unsaved, const std::filesystem::path &card)
     {
+        g_card = card;
         SetTraceLogLevel(LOG_WARNING);
         g_movieStep.setIso(iso);
         g_textureStep.setIso(iso);

@@ -54,6 +54,10 @@ namespace kessen2
         std::filesystem::path backupRoot;        // where the overwrite backup goes (the exe's backups folder)
     };
 
+    // The card is shared by games and held alone by an import (a save made during one would be in neither the backup
+    // nor the new card). Called by the game before it runs, and held until it exits; false: not held (an import is under way).
+    bool markGameRunning(const std::filesystem::path &mcRoot);
+
     // The whole operation. `mcRoot` is the card folder (mc0). On success `message` says what was written; on failure
     // `error` says why and mc0 is as it was.
     bool importCard(const std::filesystem::path &source, const std::filesystem::path &mcRoot, const ImportOptions &opt,

@@ -510,8 +510,56 @@ namespace kessen2
         }
     }
 
+#ifdef _WIN32
+    namespace
+    {
+        // The lock beside the card folder. Games open it to read and let others read; an import shares it with nobody.
+        HANDLE openCardLock(const fs::path &mcRoot, bool alone)
+        {
+            std::error_code ec;
+            fs::create_directories(mcRoot.parent_path(), ec);
+            const fs::path real = fs::weakly_canonical(mcRoot, ec); // a linked card locks where the card really is
+            if (ec)
+            {
+                SetLastError(ERROR_PATH_NOT_FOUND); // not a stale sharing violation
+                return INVALID_HANDLE_VALUE;
+            }
+            return CreateFileW((fs::path(real) += L".lock").c_str(), alone ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
+                               alone ? 0 : FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        }
+    }
+#endif
+
+    bool markGameRunning(const fs::path &mcRoot)
+    {
+#ifdef _WIN32
+        // Never closed: held until the process ends.
+        return openCardLock(mcRoot, false) != INVALID_HANDLE_VALUE;
+#else
+        (void)mcRoot;
+        return true;
+#endif
+    }
+
     bool importCard(const fs::path &source, const fs::path &mcRoot, const ImportOptions &opt, std::string &message, std::string &error)
     {
+#ifdef _WIN32
+        struct CardLock
+        {
+            HANDLE h;
+            ~CardLock()
+            {
+                if (h != INVALID_HANDLE_VALUE)
+                    CloseHandle(h);
+            }
+        } const cardLock{openCardLock(mcRoot, true)};
+        if (cardLock.h == INVALID_HANDLE_VALUE)
+        {
+            error = GetLastError() == ERROR_SHARING_VIOLATION ? "the game is running or another import is under way; close it and import again"
+                                                              : "the memory card could not be locked";
+            return false;
+        }
+#endif
         std::error_code ec;
         std::string bytes;
         if (!fs::is_regular_file(source, ec)) { error = "the file was not found: " + source.string(); return false; }
