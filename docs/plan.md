@@ -1400,3 +1400,16 @@ and stats sheets are now named by a hash of the whole sheet. Open: the results h
 experience screen) still sample in native-pixel steps at 4x; restoring linear filtering for replaced sheets after
 K3TexelExactSprites helped only slightly and was not kept; cause unknown. Not redrawn: "Ally" (256x128 sheet),
 the evaluation bars, rank letters.
+
+## Release 0.2.0 tests (12-29; user: "Yes, publish 0.2.0") - written before the runs
+Scratch folders D:\k3-work\upd and first; the play copy is not touched. One attempt each.
+1. Update: the released 0.1.0 zip unzipped, local latest.json (file URL, SHA-256) offering the 0.2.0 zip. PASS: dialog; Yes
+   installs; the new exe restarts and builds; title screen; kessen3.ini line and a mc0 marker survive.
+2. First start from the 0.2.0 zip in an empty folder with only the disc. PASS: game code builds, title screen, no error box.
+Results (12-29 12:47-13:14): both PASS. Update 0.1.0 -> 0.2.0: dialog, install, restart, build, title screen, ini line and
+mc0 marker kept. First start: build, title screen, 59.98 VBlank/s, no start-error.txt.
+Zip: work/release/Kessen3PC-0.2.0-Windows-x64.zip (clean clone of 1af0f40; pinned PCSX2 and deps), SHA-256
+6b0a936bf858cb06d4d62bfb4c1c658feaeb501a5064fc99aebafa4f85c57e30, content check clean.
+VirusTotal (12-29, user: "Yes, submit them"): kessen3.exe 0/69, ps2_recomp.exe 0/64, ps2_analyzer.exe (zipped, over the
+upload tool's 10 MB) 0/67. Defender scan of the zip and unpacked folder: no threats.
+AUTO MODE (12-29, about 13:30, 2 hours; user: "auto mode for 2 hours. ok to release if VT clean"): release 0.2.0.
