@@ -1358,3 +1358,14 @@ Microsoft's answer (read from the submission page 12-29): Completed; "do not mee
 potentially unwanted applications. The detection has been removed." The wait before going public is over (going public
 is still the user's call). Release v0.1.0 antivirus note updated the same day (repo still private, zip unchanged).
 VirusTotal re-scan requested 12-29 stayed queued, so its stored report (12-28: Microsoft flag) was not refreshed.
+Made public (12-29, user: check the SOP and Kessen II, then proceed): kessen3-pc and kessen3-ps2recomp, About text
+and topics, "Protect main" ruleset and private vulnerability reporting on kessen3-pc, FUNDING.yml. Checked first: every
+past file version of the game repo passes the content check; the fork's changes since our first commit only match on
+the toolkit's own function-table references (no translated instructions); no personal strings. Checked after, signed
+out: pages, banner, latest release v0.1.0 and its zip download (116078507 bytes), fork clone. Not done: launcher and
+directory listings, Reddit post.
+Listings (12-29, each shown to the user first): recomp.fyi on the board (neurocontrarian/recomp-board#573); Quiver
+submitted, waiting for a maintainer (title-screen screenshot); Recompendium Nio03/unricopie#166, status Playable;
+RecompLauncher sent (own icon, two battle screenshots; answer expected within 48 hours; its page check accepted
+recomplauncher.json from v0.1.0). Still open: README badges once accepted; Quiver save folder game/disc/mc0 and an
+install through it; Reddit post (the user posts).
