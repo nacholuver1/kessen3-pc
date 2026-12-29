@@ -78,3 +78,9 @@ A release zip is built from these exact sources:
 Each release is tagged `v<version>` in this repository.
 - **PCSX2** (GPL-3.0+): the rule for the VU0 CLIP instruction (`_vuCLIP`, pcsx2/VUops.cpp) is followed by the
   recompiler's VCLIP translation in our PS2Recomp fork.
+
+## Cheats
+
+Where the values behind `cheat_gold` and `cheat_god_mode` are was learned from the public CodeBreaker codes for
+SLUS-21119 (published on almarsguides.com and codetwink.com), decoded with cb2util. No code from them or from cb2util
+is included; the runtime hooks are our own.

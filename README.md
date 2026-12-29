@@ -29,7 +29,9 @@ executable, no assets, no generated game code.
 - Optional, made on your own PC from your own disc, off by default:
   - sharper movies (Real-ESRGAN),
   - sharper ground, scenery and characters (Real-ESRGAN).
-- Experimental, off by default: more detailed soldiers at longer range, and softer soldier shadows.
+- Experimental, off by default: more detailed soldiers at longer range, a farther view on some battlefields, and
+  softer soldier shadows.
+- Cheats, off by default, on the launcher's Cheats page: unlimited gold, and your soldiers and officer do not weaken.
 - Keyboard and mouse as a controller, rumble.
 - Import a save from a PS2 memory card image (PCSX2 `.ps2`) or a PSU file: "Import Save" in the launcher, or
   `kessen3 --import-card <file> [--overwrite]`.

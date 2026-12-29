@@ -80,6 +80,15 @@ Change them in the launcher or in `kessen3.ini`. They have had much less testing
 - `tv_look` (scanlines, masks, CRT screen), `brightness`, `contrast`, `saturation` and `picture_scaling` (the launcher's
   Graphics page): imitate an old TV, adjust the colours, or keep a low-resolution picture's pixels crisp.
 
+## Cheats (off by default)
+
+The launcher's Cheats page, or `kessen3.ini`. Keep a copy of your saves before using them.
+
+- `cheat_gold`: gold shows 999,999 and purchases cost nothing. The number is not written to the save; switching it off
+  brings your real gold back. It has had little testing.
+- `cheat_god_mode`: your soldiers and officer do not weaken. Experimental. Troop numbers are part of the game's state
+  and may be kept in a save.
+
 ## Known issues
 
 - Only the first few battles have been played to their end. Duels and later chapters are untested.

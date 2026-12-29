@@ -1549,3 +1549,7 @@ menu words. README.md and docs/README-release.md are already edited (uncommitted
 - Play 12-29 18:05 (user, 189 s, closed normally): no step down at all (list max 688 of 1024 KB, frames_without_extra_detail
   0), so the new fallback was NOT exercised; 96 slots filled. F9 1798585751: 50 soldiers 3D, 0 flat; 1798585757: 53 3D,
   64 flat. Dips to 24.2 fps, longest send 30.7 ms. Fallback game test still open.
+
+## Release 0.4.0 (12-29; user: "release anything unreleased")
+Since 0.3.0: Cheats page (max gold, god mode), Battle Detail's two-step fallback, shorter known issues. Not seen in
+play: the fallback step, max gold's effect in a shop (not reported), officer life in hands-on fights.
