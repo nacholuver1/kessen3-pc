@@ -102,3 +102,7 @@ while files are copying as invalid.
 - Minor: map screen, the two upper bars reach the right screen edge while the lower ones stop at the 4:3 box.
 - Results, experience, load, title and battle HUD frames: shapes as at 4:3. Dialog and name-tag text does not show in the
   replay with or without wide_2d, so text placement was not checked. Movies are not judged by this method.
+- Dark lines across pop-up boxes at 3x with wide_2d on: the narrowed region-repeat tiles were no longer 1:1, so they
+  were sampled bilinear and wrapped to the far end of their region. K3TexelExactSprites (pcsx2-z-sprite-seams) now takes
+  narrowed region-repeat sprites too. Offline previews must use the game's GS settings: --hpo 0 --native 0 --round 1
+  (the replay tool's defaults differ and draw seams the game does not have).

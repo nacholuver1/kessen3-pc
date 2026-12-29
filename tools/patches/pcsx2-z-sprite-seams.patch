@@ -1,14 +1,17 @@
 diff --git a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp b/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
---- a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp	2026-12-11 07:13:54.633534400 -0500
-+++ b/pcsx2/GS/Renderers/HW/GSRendererHW.cpp	2026-12-27 12:06:29.797329200 -0500
-@@ -2843,6 +2843,25 @@
+index e1e210e..464a348 100644
+--- a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
++++ b/pcsx2/GS/Renderers/HW/GSRendererHW.cpp
+@@ -2843,6 +2843,28 @@ void GSRendererHW::RoundSpriteOffset()
  	}
  }
  
 +// Kessen III PC: a paletted 2D sprite that maps texel centres 1:1 (panels, text, icons), sampled with bilinear above
 +// 1x, reads past its last texel centre on the extra pixels: the neighbouring tile or glyph shows as a thin line. It
 +// looks the same at 1x with nearest, so it is handled as nearest (Round Sprite then applies to it too).
-+static bool K3TexelExactSprites(const GSVertex* v, const u16* index, u32 tail, int ofx, int ofy)
++// A region-repeat tile (the pop-up boxes' fill) that widescreen 2D has narrowed counts too: bilinear wraps from its
++// first column or row to the far end of the region, a dark line across the box.
++static bool K3TexelExactSprites(const GSVertex* v, const u16* index, u32 tail, int ofx, int ofy, bool narrowed_ok)
 +{
 +	if (tail < 2 || (tail & 1))
 +		return false;
@@ -17,7 +20,8 @@ diff --git a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp b/pcsx2/GS/Renderers/HW/GSRe
 +		const GSVertex& a = v[index[i]];
 +		const GSVertex& b = v[index[i + 1]];
 +		if ((a.U & 15) != 8 || (a.V & 15) != 8 || ((int(a.XYZ.X) - ofx) & 15) != 0 || ((int(a.XYZ.Y) - ofy) & 15) != 0 ||
-+			std::abs(int(b.U) - int(a.U)) != std::abs(int(b.XYZ.X) - int(a.XYZ.X)) ||
++			(narrowed_ok ? std::abs(int(b.U) - int(a.U)) < std::abs(int(b.XYZ.X) - int(a.XYZ.X)) :
++			               std::abs(int(b.U) - int(a.U)) != std::abs(int(b.XYZ.X) - int(a.XYZ.X))) ||
 +			std::abs(int(b.V) - int(a.V)) != std::abs(int(b.XYZ.Y) - int(a.XYZ.Y)))
 +			return false;
 +	}
@@ -27,14 +31,15 @@ diff --git a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp b/pcsx2/GS/Renderers/HW/GSRe
  void GSRendererHW::Draw()
  {
  	static u32 num_skipped_channel_shuffle_draws = 0;
-@@ -3520,6 +3539,12 @@
+@@ -3520,6 +3542,13 @@ void GSRendererHW::Draw()
  			TEX0 = m_cached_ctx.TEX0;
  		}
  
 +		// Not over a forced-bilinear setting (the player's choice) or a mip layer (the vertex UVs are the base level's).
 +		if (GSConfig.UpscaleMultiplier > 1.0f && GSConfig.TextureFiltering != BiFiltering::Forced && m_lod.x == 0 && PRIM->FST &&
 +			m_vt.m_primclass == GS_SPRITE_CLASS && m_vt.IsLinear() && GSLocalMemory::m_psm[TEX0.PSM].pal > 0 &&
-+			K3TexelExactSprites(m_vertex->buff, m_index->buff, m_index->tail, m_context->XYOFFSET.OFX, m_context->XYOFFSET.OFY))
++			K3TexelExactSprites(m_vertex->buff, m_index->buff, m_index->tail, m_context->XYOFFSET.OFX, m_context->XYOFFSET.OFY,
++			m_cached_ctx.CLAMP.WMS == CLAMP_REGION_REPEAT || m_cached_ctx.CLAMP.WMT == CLAMP_REGION_REPEAT))
 +			m_vt.m_filter.opt_linear = 0;
 +
  		tmm = GetTextureMinMax(TEX0, MIP_CLAMP, m_vt.IsLinear(), false);

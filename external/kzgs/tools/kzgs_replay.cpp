@@ -302,6 +302,7 @@ int main(int argc, char** argv)
 		else if (a == "--adapter" && i + 1 < argc) cfg.adapter = argv[++i];
 		else if (a == "--hpo" && i + 1 < argc) cfg.halfPixelOffset = std::atoi(argv[++i]);
 		else if (a == "--native" && i + 1 < argc) cfg.nativeScaling = std::atoi(argv[++i]);
+		else if (a == "--round" && i + 1 < argc) cfg.roundSprite = std::atoi(argv[++i]);
 		else if (a == "--antiblur" && i + 1 < argc) cfg.pcrtcAntiBlur = std::atoi(argv[++i]) != 0;
 		else if (a == "--interlace" && i + 1 < argc) cfg.interlaceMode = std::atoi(argv[++i]);
 		else if (a == "--fxaa") cfg.fxaa = true;
