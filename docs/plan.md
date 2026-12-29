@@ -1413,3 +1413,5 @@ Zip: work/release/Kessen3PC-0.2.0-Windows-x64.zip (clean clone of 1af0f40; pinne
 VirusTotal (12-29, user: "Yes, submit them"): kessen3.exe 0/69, ps2_recomp.exe 0/64, ps2_analyzer.exe (zipped, over the
 upload tool's 10 MB) 0/67. Defender scan of the zip and unpacked folder: no threats.
 AUTO MODE (12-29, about 13:30, 2 hours; user: "auto mode for 2 hours. ok to release if VT clean"): release 0.2.0.
+RELEASED (12-29 13:34): v0.2.0 on github.com/nacholuver1/kessen3-pc (7af456b pushed; fork unchanged at 20e83a0). Asset
+digest matches the tested zip; releases/latest returns v0.2.0.
