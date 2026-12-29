@@ -22,6 +22,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <iostream>
@@ -166,6 +167,36 @@ namespace kessen2
             note(ok ? "Screenshot saved" : "Screenshot failed");
         }
 
+        // ---- F8: the keys ----
+        bool g_help = false;
+        double g_quitSince = 0.0; // Back + Start held together on the controller; 0 = not held
+        bool g_quitSent = false;
+
+        // Holding Back and Start for three seconds closes the game, as the window's close button would.
+        void updateQuitHold()
+        {
+            const bool held = IsGamepadAvailable(0) && IsGamepadButtonDown(0, GAMEPAD_BUTTON_MIDDLE_LEFT) &&
+                              IsGamepadButtonDown(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
+            if (!held)
+            {
+                g_quitSince = 0.0;
+                g_quitSent = false;
+                return;
+            }
+            const double now = GetTime();
+            if (g_quitSince == 0.0)
+                g_quitSince = now;
+            const double left = 3.0 - (now - g_quitSince);
+            if (left > 0.0)
+                note("Keep holding to quit: " + std::to_string(static_cast<int>(std::ceil(left))) + " (unsaved progress is lost)");
+            else if (!g_quitSent)
+            {
+                g_quitSent = true;
+                std::cout << "[player] quit: Back + Start held" << std::endl;
+                winRequestClose(GetWindowHandle());
+            }
+        }
+
         void drawOverlay()
         {
             const Rectangle box = pictureBox();
@@ -190,6 +221,11 @@ namespace kessen2
             }
             if (GetTime() < g_noteUntil)
                 text(g_note.c_str(), row++);
+            if (g_help)
+                for (const char *line : {"F1   frame counter", "F2   use or release the mouse", "F3 / F4   internal resolution down / up",
+                                         "F8   this list", "F9   screenshot and bug capture", "F12   screenshot",
+                                         "Alt + Enter   window or full screen", "Controller: hold Back + Start for 3 seconds to quit"})
+                    text(line, row++);
         }
 
         // ---- movies ----
@@ -484,6 +520,9 @@ namespace kessen2
             else
                 note("Internal resolution needs the PCSX2 renderer");
         }
+        if (IsKeyPressed(KEY_F8))
+            g_help = !g_help;
+        updateQuitHold();
         aiMoviesDraw(g_movieOn); // the sharper copy over the movie, under the notes (and in screenshots)
         // F12: screenshot. F9, or F12 with Diagnostics on: a bug capture too (memory and a few frames of drawing data).
         const bool f9 = IsKeyPressed(KEY_F9);

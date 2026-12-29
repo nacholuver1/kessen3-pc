@@ -1,6 +1,7 @@
 # Widescreen (Hor+), stage 1: 3D view only
 
-Status: built, not yet run. Off by default (`aspect = 4:3`).
+Status: both stages built and run; experimental. Off by default (`aspect = 4:3`, `wide_2d = off`). Launcher row
+"Widescreen Menus" added 2026-12-29; see the run notes at the end.
 
 ## Use
 `--aspect 16:9` (this run) or `aspect = 16:9` in kessen3.ini. Also 16:10, 21:9, 32:9, auto (the screen's shape,

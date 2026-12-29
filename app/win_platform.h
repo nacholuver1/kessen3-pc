@@ -21,4 +21,5 @@ namespace kessen2
     // Sends stdout and stderr to the log file (after rotating .1-.3) and, when the exe has its own console
     // window (double-click), closes that window.
     void winRedirectLog(const std::filesystem::path &file);
+    void winRequestClose(void *window);                     // as the window's close button
 }

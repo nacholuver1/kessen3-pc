@@ -240,7 +240,16 @@ namespace kessen2
         {
             std::error_code ec; // defaults are written only when there is no file, never over one that cannot be read
             if (!std::filesystem::exists(settingsPath(), ec) && !ec)
+            {
+                // First start on a Steam Deck (Steam sets SteamDeck=1): 2x suits its 1280x800 screen. Written to the
+                // new ini so the player can change it. Not tried on a Deck.
+                if (const char *deck = std::getenv("SteamDeck"); deck && *deck && *deck != '0')
+                {
+                    s.upscale = 2;
+                    std::cout << "[settings] Steam Deck: first-start preset (internal resolution 2x)" << std::endl;
+                }
                 saveSettings(s);
+            }
             else if (std::ifstream file(settingsPath()); file && file.peek() != EOF)
                 in << file.rdbuf() << "\n";
         }
@@ -393,8 +402,8 @@ namespace kessen2
         o << "# Kessen III PC settings. Edit while the game is closed.\n"
           << "display = " << (s.display == DisplayMode::Borderless ? "borderless" : s.display == DisplayMode::Fullscreen ? "fullscreen" : "windowed")
           << "          # borderless, fullscreen, windowed\n"
-          << "aspect = " << s.aspect << "               # 4:3 (original), 16:9, 16:10, 21:9, 32:9, auto (wider 3D view; 2D is stretched)\n"
-          << "wide_2d = " << (s.wide2d ? "true" : "false") << "          # true, false: at a wide aspect, keep 2D in shape - NOT WORKING YET on this game (labels come apart from their panels)\n"
+          << "aspect = " << s.aspect << "               # 4:3 (original), 16:9, 16:10, 21:9, 32:9, auto (wider 3D view; see wide_2d for menus)\n"
+          << "wide_2d = " << (s.wide2d ? "true" : "false") << "          # true, false: at a wide aspect, keep menus and the battle display in shape (experimental)\n"
           << "resolution = " << (s.resWidth > 0 ? std::to_string(s.resWidth) + "x" + std::to_string(s.resHeight) : std::string("desktop"))
           << "       # WIDTHxHEIGHT or desktop (Fullscreen: the screen's mode; Windowed: 640x448)\n"
           << "internal_resolution = " << s.upscale << "     # 1 (original 640x448) to 8 (7 and 8 are for 4K screens)\n"

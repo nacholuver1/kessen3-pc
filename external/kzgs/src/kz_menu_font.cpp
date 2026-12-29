@@ -3,6 +3,7 @@
 #include "kz_button_icons.h"
 
 #include <algorithm>
+#include <iterator>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -19,6 +20,9 @@ namespace
 	constexpr int W = kKzFontSheetWidth, H = kKzFontSheetHeight, S = kKzFontScale;
 	constexpr int CellW = 16, CellH = 20, Top = 256, Rows = 7;
 	constexpr float Width = 2.0f; // stroke width in sheet texels. Not thinner: the game outlines names with shifted copies, which then show apart
+	// The pen is wider sideways. Letters are squeezed sideways on screen, so the outline's copies (2 screen pixels apart)
+	// are further apart in texels than a round pen is wide, and showed as a row of teeth.
+	constexpr float Wide = 1.5f;
 
 	struct Glyph
 	{
@@ -101,18 +105,40 @@ namespace
 		}
 	}
 
-	// Round ends, distance measured to the output pixel's centre; nothing outside the cell (x0..x1, y0..y1).
+	// Squarish ends (fourth-power distance: round ones still showed between the outline copies), measured to the pixel centre; nothing outside the cell (x0..x1, y0..y1).
 	void stroke(std::vector<uint8_t>& mask, const Segment& s, int x0, int y0, int x1, int y1)
 	{
 		const float r = s.width * 0.5f * S;
-		const float ax = s.ax * S, ay = s.ay * S, ex = s.bx * S - ax, ey = s.by * S - ay, len = ex * ex + ey * ey;
+		const float ax = s.ax * S / Wide, ay = s.ay * S, ex = s.bx * S / Wide - ax, ey = s.by * S - ay, len = ex * ex + ey * ey;
 		for (int y = y0; y < y1; ++y)
 			for (int x = x0; x < x1; ++x)
 			{
-				const float px = x + 0.5f - ax, py = y + 0.5f - ay;
-				const float t = len > 0 ? std::clamp((px * ex + py * ey) / len, 0.0f, 1.0f) : 0.0f;
-				const float dx = px - t * ex, dy = py - t * ey;
-				const float cover = std::clamp((r + 1.0f - std::sqrt(dx * dx + dy * dy)) * 0.5f, 0.0f, 1.0f); // an edge two pixels wide
+				const float px = (x + 0.5f) / Wide - ax, py = y + 0.5f - ay;
+				float t = len > 0 ? std::clamp((px * ex + py * ey) / len, 0.0f, 1.0f) : 0.0f;
+				const auto fourth = [&](float at)
+				{
+					const float dx = px - at * ex, dy = py - at * ey;
+					return dx * dx * dx * dx + dy * dy * dy * dy;
+				};
+				// The nearest point in this measure is not the round one on a slanted stroke. Near the edge, search for
+				// it (the measure has one minimum along the stroke).
+				const float dx = px - t * ex, dy = py - t * ey, reach = (r + 1.0f) * 1.2f;
+				if (dx * dx + dy * dy > reach * reach)
+					continue;
+				if (ex != 0 && ey != 0)
+				{
+					float lo = 0.0f, hi = 1.0f;
+					for (int i = 0; i < 16; ++i)
+					{
+						const float a = lo + (hi - lo) / 3.0f, b = hi - (hi - lo) / 3.0f;
+						if (fourth(a) < fourth(b))
+							hi = b;
+						else
+							lo = a;
+					}
+					t = (lo + hi) * 0.5f;
+				}
+				const float cover = std::clamp((r + 1.0f - std::sqrt(std::sqrt(fourth(t)))) * 0.5f, 0.0f, 1.0f); // an edge two pixels wide
 				uint8_t& m = mask[size_t(y) * W * S + x];
 				m = std::max(m, uint8_t(cover * 255.0f + 0.5f));
 			}
@@ -201,7 +227,8 @@ namespace
 					// The box the stroke centres go into. It stays 3/4 texel inside the top and bottom of the cell: upscaled
 					// filtering otherwise picks up the letter above or below as a faint dash.
 					const float half = std::min(widest / 1.8f * Width, float(std::min(r - l, b - t))) * 0.5f;
-					const float left = l + half, right = r - half;
+					const float side = half * 1.2f; // between the pen's two half widths: counters stay open, spacing hardly moves
+					const float left = l + side, right = r - side;
 					const float top = std::max(float(t), 0.75f) + half, bottom = std::min(float(b), CellH - 0.75f) - half;
 					const auto fit = [](float v, float from0, float from1, float to0, float to1)
 					{ return from1 - from0 < 0.5f || to1 <= to0 ? (to0 + to1) * 0.5f : to0 + (v - from0) * (to1 - to0) / (from1 - from0); };
@@ -321,4 +348,203 @@ void kzDrawWordSheet(const uint32_t* src, int srcPitch, uint32_t* dst)
 			}
 		}
 	}
+}
+
+namespace
+{
+	// Digits of one style: cells of one size, in up to three runs that count 0 to 9 across them.
+	struct Digits
+	{
+		int w, h;
+		float pen, rim; // stroke and rim widths in sheet texels; rim 0: plain figures with no rim
+		struct
+		{
+			int x, y, count;
+		} runs[3];
+	};
+	struct DigitSheet
+	{
+		int width;
+		int part[4];
+		uint64_t hash;
+		Digits digits[3];
+	};
+	constexpr DigitSheet kDigitSheets[] = {
+		// The battle display: the clock (with its colon) and the troop count.
+		{256, {96, 112, 256, 160}, 0x3f83d95aee07bcb4ull, {{14, 18, 1.7f, 1.4f, {{96, 120, 11}}}, {16, 20, 2.6f, 1.5f, {{96, 138, 10}}}}},
+		// The officers' stats: white, red and blue.
+		{256, {128, 16, 256, 224}, 0x91f52adfb9e2bf40ull,
+			{{14, 18, 2.2f, 1.4f, {{192, 24, 4}, {192, 42, 4}, {192, 60, 2}}}, {14, 18, 2.2f, 1.4f, {{136, 136, 5}, {136, 154, 5}}},
+				{14, 18, 2.2f, 1.4f, {{228, 158, 2}, {200, 176, 4}, {200, 194, 4}}}}},
+		// The results screen's large figures.
+		{512, {128, 176, 336, 208}, 0x5555dce9c3b29885ull, {{20, 24, 2.5f, 0.0f, {{128, 176, 10}}}}},
+		// The experience screen's narrow figures.
+		{256, {0, 32, 80, 64}, 0x85c49aeab990fdb6ull, {{8, 16, 1.25f, 0.0f, {{0, 44, 10}}}}},
+	};
+
+	void drawDigits(const Digits& style, const uint32_t* src, int srcPitch, uint32_t* dst, int dstPitch)
+	{
+		struct Cell
+		{
+			int x, y;
+		};
+		std::vector<Cell> cells;
+		for (const auto& run : style.runs)
+			for (int i = 0; i < run.count; ++i)
+				cells.push_back({run.x + i * style.w, run.y});
+		const auto lum = [](uint32_t p) { return int((p & 255) * 3 + (p >> 8 & 255) * 6 + (p >> 16 & 255)) / 10; };
+		const auto at = [&](const Cell& cell, int x, int y) { return src[(cell.y + y) * srcPitch + cell.x + x]; };
+		uint32_t solid = 0;
+		for (const Cell& cell : cells)
+			for (int y = 0; y < style.h; ++y)
+				for (int x = 0; x < style.w; ++x)
+					solid = std::max(solid, at(cell, x, y) >> 24);
+		const auto there = [&](uint32_t p) { return (p >> 24) * 2 > solid; };
+		// The digit colour; with a rim, also the colour right against the digit and the colour of the rim's outer edge.
+		uint32_t light = 0, dark = 0, edge = 0;
+		int hi = -1, lo = 1000, covered = 0;
+		uint32_t sum[3] = {}, edges = 0;
+		for (const Cell& cell : cells)
+			for (int y = 0; y < style.h; ++y)
+				for (int x = 0; x < style.w; ++x)
+				{
+					const uint32_t p = at(cell, x, y);
+					if (!there(p))
+						continue;
+					++covered;
+					if (lum(p) > hi)
+						hi = lum(p), light = p;
+					if (lum(p) < lo)
+						lo = lum(p), dark = p;
+					if ((x > 0 && !there(at(cell, x - 1, y))) || (x + 1 < style.w && !there(at(cell, x + 1, y))) ||
+						(y > 0 && !there(at(cell, x, y - 1))) || (y + 1 < style.h && !there(at(cell, x, y + 1))))
+					{
+						for (int b = 0; b < 3; ++b)
+							sum[b] += p >> (b * 8) & 255;
+						++edges;
+					}
+				}
+		// Cells that are mostly filled hold something else, or a palette that shows a background: left as the game has it.
+		if (solid == 0 || covered * 10 > int(cells.size()) * style.w * style.h * 8)
+			return;
+		const bool rimmed = style.rim > 0;
+		if (rimmed)
+		{
+			if (hi - lo < 60 || edges == 0) // no light digits on a darker rim under this palette
+				return;
+			edge = (dark & 0xFF000000u) | sum[0] / edges | (sum[1] / edges) << 8 | (sum[2] / edges) << 16;
+			if (lum(edge) * 2 >= hi + lo) // dark digits on a light rim: the other way round from what is drawn here
+				return;
+		}
+		else
+		{
+			light = 0;
+			for (const Cell& cell : cells)
+				for (int y = 0; y < style.h; ++y)
+					for (int x = 0; x < style.w; ++x)
+						if ((at(cell, x, y) >> 24) > (light >> 24))
+							light = at(cell, x, y);
+			dark = edge = light;
+		}
+		const auto ink = [&](const Cell& cell, int x, int y)
+		{
+			const uint32_t p = at(cell, x, y);
+			return there(p) && (!rimmed || lum(p) * 2 > hi + lo);
+		};
+		// One top and bottom for all of them, so that the digits stand on one line.
+		int top = style.h, bottom = 0;
+		for (size_t n = 0; n < cells.size() && n < 10; ++n)
+			for (int y = 0; y < style.h; ++y)
+				for (int x = 0; x < style.w; ++x)
+					if (ink(cells[n], x, y))
+						top = std::min(top, y), bottom = std::max(bottom, y + 1);
+		if (bottom <= top)
+			return;
+		for (size_t n = 0; n < cells.size(); ++n)
+		{
+			const Cell& cell = cells[n];
+			int l = style.w, r = 0;
+			for (int y = 0; y < style.h; ++y)
+				for (int x = 0; x < style.w; ++x)
+					if (ink(cell, x, y))
+						l = std::min(l, x), r = std::max(r, x + 1);
+			if (r <= l)
+				continue;
+			std::vector<Segment> segments;
+			if (n < 10)
+				path(segments, shapeFor(6, int(n)));
+			float gl = 1e9f, gt = 1e9f, gr = -1e9f, gb = -1e9f;
+			for (const Segment& s : segments)
+			{
+				gl = std::min({gl, s.ax, s.bx}), gr = std::max({gr, s.ax, s.bx});
+				gt = std::min({gt, s.ay, s.by}), gb = std::max({gb, s.ay, s.by});
+			}
+			const float half = style.pen * 0.5f;
+			// A narrow figure (the one) keeps some width, about its own middle.
+			const float middle = (l + r) * 0.5f, across = n < 10 ? std::max(float(r - l), style.w * 0.4f) : float(r - l);
+			// Kept half a texel inside the cell: the game samples that far into the next one, and narrow cells touch.
+			const float left = std::max(middle - across * 0.5f + half, 0.5f + half);
+			const float right = std::min(middle + across * 0.5f - half, style.w - 0.5f - half);
+			const float up = top + half, down = bottom - half;
+			const auto fit = [](float v, float from0, float from1, float to0, float to1)
+			{ return from1 - from0 < 0.5f || to1 <= to0 ? (to0 + to1) * 0.5f : to0 + (v - from0) * (to1 - to0) / (from1 - from0); };
+			for (Segment& s : segments)
+				s = {fit(s.ax, gl, gr, left, right), fit(s.ay, gt, gb, up, down), fit(s.bx, gl, gr, left, right),
+					fit(s.by, gt, gb, up, down), style.pen};
+			if (n >= 10) // the clock's colon: two dots, placed where they are, not stretched to the digits' height
+				for (const float where : {0.3f, 0.8f})
+				{
+					const float y = up + (down - up) * where;
+					segments.push_back({middle, y, middle, y, style.pen});
+				}
+			for (int Y = 0; Y < style.h * S; ++Y)
+				for (int X = 0; X < style.w * S; ++X)
+				{
+					const float px = (X + 0.5f) / S, py = (Y + 0.5f) / S;
+					float best = 1e9f;
+					for (const Segment& s : segments)
+					{
+						const float ex = s.bx - s.ax, ey = s.by - s.ay, len = ex * ex + ey * ey;
+						const float t = len > 0 ? std::clamp(((px - s.ax) * ex + (py - s.ay) * ey) / len, 0.0f, 1.0f) : 0.0f;
+						const float dx = px - s.ax - t * ex, dy = py - s.ay - t * ey;
+						best = std::min(best, dx * dx + dy * dy);
+					}
+					const float d = std::sqrt(best) - half; // texels outside the stroke's edge
+					const float fill = std::clamp(0.5f - d * S, 0.0f, 1.0f);
+					const float around = rimmed ? std::clamp((style.rim - d) / (style.rim * 0.6f), 0.0f, 1.0f) : 0.0f;
+					const float outer = rimmed ? std::clamp((d - style.rim * 0.35f) * S, 0.0f, 1.0f) : 0.0f;
+					const float lit = fill * (light >> 24), shaded = (1.0f - fill) * around * (dark >> 24);
+					const float alpha = lit + shaded;
+					const float share = alpha > 0 ? lit / alpha : 0.0f; // colours mix by how solid each is
+					uint32_t rgb = 0;
+					for (int b = 0; b < 24; b += 8)
+					{
+						const float near = float(dark >> b & 255), far = float(edge >> b & 255);
+						const float rim = near + (far - near) * outer;
+						rgb |= uint32_t(rim + (float(light >> b & 255) - rim) * share + 0.5f) << b;
+					}
+					dst[size_t(cell.y * S + Y) * dstPitch + cell.x * S + X] = rgb | (uint32_t(alpha + 0.5f) << 24);
+				}
+		}
+	}
+} // namespace
+
+bool kzDigitSheetPart(int sheet, int* width, int part[4])
+{
+	if (sheet < 0 || sheet >= int(std::size(kDigitSheets)))
+		return false;
+	*width = kDigitSheets[sheet].width;
+	std::copy_n(kDigitSheets[sheet].part, 4, part);
+	return true;
+}
+
+bool KzIsDigitSheet(int sheet, uint64_t partHash) { return partHash == kDigitSheets[sheet].hash; }
+
+void kzDrawDigitSheet(int sheet, const uint32_t* src, int srcPitch, uint32_t* dst)
+{
+	const DigitSheet& digitSheet = kDigitSheets[sheet];
+	kzFilterUp(src, srcPitch, digitSheet.width, 256, S, dst);
+	for (const Digits& style : digitSheet.digits)
+		if (style.w > 0)
+			drawDigits(style, src, srcPitch, dst, digitSheet.width * S);
 }

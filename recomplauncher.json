@@ -75,7 +75,7 @@
       "id": "aspect",
       "label": "Screen shape",
       "group": "Display",
-      "help": "Wider shapes show more of the 3D view; flat 2D pictures are stretched.",
+      "help": "Wider shapes show more of the 3D view; Menus stretch unless Widescreen menus is on.",
       "choices": [
         {
           "label": "4:3 (original)",
@@ -110,6 +110,29 @@
       ],
       "defaults": {
         "aspect": "4:3"
+      }
+    },
+    {
+      "id": "wide_2d",
+      "label": "Widescreen menus (experimental)",
+      "group": "Display",
+      "help": "At wide screen shapes, keeps menus and the battle display in shape.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "wide_2d": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "wide_2d": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "wide_2d": "off"
       }
     },
     {

@@ -7,6 +7,8 @@
 // the one made for Kessen II (dark lacquer, gold serif titles, parchment tones, ringed astrolabe), all drawn: no game art.
 // Only settings that Kessen III's code reads have a row.
 #include "launcher.h"
+#include "card_import.h"
+#include "disc_finder.h"
 #include "ai_movies.h"
 #include "hd_textures.h"
 #include "launcher_step.h"
@@ -174,8 +176,8 @@ namespace kessen2
         // ---- rows ----
         enum Page { kMain, kKeys, kPad, kGfx, kMouse };
 
-        enum MainRow { kStart, kAspect, kDisplay, kResolution, kGraphics, kMovies, kAiMovies, kHdTextures, kFps, kVsync, kFrameGen, kDiag,
-                       kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kLauncherRow, kUpdates, kUiScale, kLogs, kShots, kReset, kQuit,
+        enum MainRow { kStart, kAspect, kWide2d, kDisplay, kResolution, kGraphics, kMovies, kAiMovies, kHdTextures, kFps, kVsync, kFrameGen, kDiag,
+                       kVolume, kSoundEngine, kKeyboard, kController, kMouseRow, kRumble, kImportSave, kLauncherRow, kUpdates, kUiScale, kLogs, kShots, kReset, kQuit,
                        kMainRows };
         enum GfxRow { gUpscale, gRenderer, gAntiAliasing, gFilter, gAniso, gEdgeAA, gSharpen, gScaling, gTvLook, gBrightness,
                       gContrast, gSaturation, gBattleDetail, gSoftShadows, gButtonIcons, gMenuFont, gBack, kGfxRows };
@@ -431,6 +433,7 @@ namespace kessen2
             {
             case kStart: return "Start Game";
             case kAspect: return "Aspect Ratio";
+            case kWide2d: return "Widescreen Menus";
             case kDisplay: return "Display Mode";
             case kResolution: return "Resolution";
             case kGraphics: return "Graphics";
@@ -447,6 +450,7 @@ namespace kessen2
             case kController: return "Controller Bindings";
             case kMouseRow: return "Mouse";
             case kRumble: return "Rumble";
+            case kImportSave: return "Import Save";
             case kLauncherRow: return "Show Launcher at Start";
             case kUpdates: return "Check for Updates";
             case kUiScale: return "Launcher Text Size";
@@ -466,6 +470,7 @@ namespace kessen2
             case kAspect:
                 return s.aspect == "auto" ? "Auto  (" + aspectLabel(std::max(4.0f / 3.0f, effectiveAspect(s))) + ")" // as main.cpp
                        : s.aspect == "4:3" ? "4:3 (original)" : s.aspect;
+            case kWide2d: return s.wide2d ? "On" : "Off";
             case kDisplay: return s.display == DisplayMode::Borderless ? "Borderless" : s.display == DisplayMode::Fullscreen ? "Fullscreen" : "Windowed";
             case kResolution:
             {
@@ -504,7 +509,7 @@ namespace kessen2
             case kLauncherRow: return s.launcher ? "On" : "Off";
             case kUpdates: return s.checkUpdates ? "On" : "Off";
             case kUiScale: return std::to_string(s.uiScale) + "%";
-            case kKeyboard: case kController: case kGraphics: case kMouseRow: return ">";
+            case kKeyboard: case kController: case kGraphics: case kMouseRow: case kImportSave: return ">";
             default: return "";
             }
         }
@@ -528,7 +533,9 @@ namespace kessen2
                                                                         : "Start the game with these settings.";
             case kAspect:
                 return s.aspect == "4:3" ? "The game's own shape. Wider shapes widen the 3D view."
-                                         : "Menus and HUD stretch. Known: a grey patch by the sea in battle 1, name tags off centre.";
+                                         : "Widens the 3D view (experimental). Known: a grey patch by the sea in battle 1.";
+            case kWide2d:
+                return "Keeps menus and the battle display in shape at wide shapes. Experimental: duel and later screens unchecked.";
             case kDisplay: return "Borderless fills the screen as a window; Fullscreen takes the display. Alt+Enter switches in game.";
             case kResolution:
                 return s.display == DisplayMode::Fullscreen ? "The display mode Fullscreen switches to."
@@ -565,6 +572,7 @@ namespace kessen2
             case kController: return "Choose the controller button for each PS2 button.";
             case kMouseRow: return "Use the mouse as a stick and buttons, beside the keyboard.";
             case kRumble: return "Controller vibration (Xbox-style controllers).";
+            case kImportSave: return "Brings your save over from a PS2 memory card image (PCSX2 .ps2) or a PSU file. US release only.";
             case kLauncherRow: return "Off: the game starts at once. Start with --launcher to see this screen again.";
             case kUpdates: return "Ask GitHub at start whether there is a newer version. You are asked before anything changes.";
             case kUiScale: return "Bigger text for small or far screens; the list then scrolls. Only this screen changes.";
@@ -579,7 +587,7 @@ namespace kessen2
         {
             if (r == kResolution)
                 return s.display != DisplayMode::Borderless;
-            if (r == kMovies)
+            if (r == kMovies || r == kWide2d)
                 return effectiveAspect(s) > 4.0f / 3.0f + 0.001f;
             return true;
         }
@@ -603,6 +611,7 @@ namespace kessen2
                 s.aspect = kAspects[cycle(i, kAspectCount)];
                 break;
             }
+            case kWide2d: s.wide2d = !s.wide2d; break;
             case kDisplay: s.display = DisplayMode(cycle(int(s.display), 3)); break;
             case kResolution:
             {
@@ -671,6 +680,26 @@ namespace kessen2
             case kKeyboard: if (enter || dir > 0) { st.page = kKeys; st.sel = 0; } return 0;
             case kController: if (enter || dir > 0) { st.page = kPad; st.sel = 0; } return 0;
             case kMouseRow: if (enter || dir > 0) { st.page = kMouse; st.sel = 0; } return 0;
+            case kImportSave:
+                if (enter)
+                {
+                    std::filesystem::path file;
+                    if (!pickSaveFile(file))
+                        return 0;
+                    ImportOptions io;
+                    io.backupRoot = exeDir() / "backups";
+                    const std::filesystem::path card = exeDir() / "game" / "disc" / "mc0"; // as main.cpp's --import-card
+                    std::string msg, err;
+                    if (!importCard(file, card, io, msg, err) && err.rfind(kImportExists, 0) == 0 &&
+                        askYesNo("Your memory card already holds this save. Replace it with the one from the file?\n\nThe memory card is backed up to the backups folder first."))
+                    {
+                        io.overwrite = true;
+                        err.clear();
+                        importCard(file, card, io, msg, err);
+                    }
+                    showMessage(err.empty() ? msg : "The save was not imported: " + err, !err.empty());
+                }
+                return 0;
             case kLogs: if (enter) winOpenFolder(exeDir() / "logs"); return 0;
             case kShots: if (enter) winOpenFolder(exeDir() / "Screenshots"); return 0;
             case kReset:
@@ -722,7 +751,7 @@ namespace kessen2
 
         bool gameHotkey(int key) // player.cpp acts on these itself
         {
-            return key == KEY_F1 || key == KEY_F2 || key == KEY_F3 || key == KEY_F4 || key == KEY_F9 || key == KEY_F12;
+            return key == KEY_F1 || key == KEY_F2 || key == KEY_F3 || key == KEY_F4 || key == KEY_F8 || key == KEY_F9 || key == KEY_F12;
         }
 
         // How many bytes of `s` fit in `width`, cut at a space where there is one and never inside a UTF-8 character.

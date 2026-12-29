@@ -22,15 +22,18 @@ executable, no assets, no generated game code.
   code taken from PCSX2 (GPL-3.0+) through the KillzoneRecomp-derived libraries in `external/`.
 - A launcher for picture, sound and control settings, usable with keyboard, mouse or controller.
 - Internal resolution 1x to 8x, anti-aliasing, anisotropic filtering, sharpening, TV looks and colour controls.
-- A wider 3D view at 16:9 and beyond (experimental: flat 2D pictures are stretched).
+- A wider 3D view at 16:9 and beyond, with an option to keep menus and the battle display in shape (both experimental).
 - Xbox or PlayStation button pictures to match your controller, and smoother letters.
 - Optional, made on your own PC from your own disc, off by default:
   - sharper movies (Real-ESRGAN),
   - sharper ground, scenery and characters (Real-ESRGAN).
 - Experimental, off by default: more detailed soldiers at longer range, and softer soldier shadows.
 - Keyboard and mouse as a controller, rumble.
+- Import a save from a PS2 memory card image (PCSX2 `.ps2`) or a PSU file: "Import Save" in the launcher, or
+  `kessen3 --import-card <file> [--overwrite]`.
+- Hold Back + Start on the controller for 3 seconds to quit (unsaved progress is lost).
 - Asks before installing a newer version from GitHub; it can be turned off.
-- Keys in game: F1 frame counter, F2 mouse capture, F3/F4 resolution down/up, F12 screenshot, F9 screenshot plus bug
+- Keys in game: F1 frame counter, F2 mouse capture, F3/F4 resolution down/up, F8 key list, F12 screenshot, F9 screenshot plus bug
   capture, Alt+Enter window or full screen.
 
 ## Using it (the Windows zip)

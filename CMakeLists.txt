@@ -60,7 +60,7 @@ add_executable(kessen3
     app/disc_finder.cpp app/boot_elf.cpp app/first_start_build.cpp app/async_log.cpp
     app/hd_textures.cpp app/hd_textures_disc.cpp app/upscaler.cpp app/portable_fetch.cpp app/updater.cpp
     app/ai_movies.cpp app/ai_movies_play.cpp
-    app/launcher.cpp app/launcher_step.cpp
+    app/launcher.cpp app/launcher_step.cpp app/card_import.cpp
     ${K3_RC})
 target_compile_definitions(kessen3 PRIVATE K2_GAME_DLL=1 K3_BUILD=1 K3_VERSION="${K3_VERSION_STRING}")
 target_include_directories(kessen3 PRIVATE "${CMAKE_SOURCE_DIR}/app")

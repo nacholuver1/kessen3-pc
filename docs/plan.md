@@ -1370,3 +1370,29 @@ RecompLauncher sent (own icon, two battle screenshots; answer expected within 48
 recomplauncher.json from v0.1.0). PlayPorted sent too (12-29, user: "Send it"; status Beta, handle only, no email;
 the page answered "Sent. Thank you."). Still open: README badges once accepted; Quiver save folder game/disc/mc0 and an
 install through it; Reddit post (the user posts).
+
+## QoL block (2026-12-29; user: "work on the small ones first then proper widescreen and sharper battle lettering")
+- Built (exe only): Import Save (app/card_import.*, from Kessen II; exact name BASLUS-21119), Steam Deck first-start 2x, F8 key
+  list, Back+Start 3 s quit, "Widescreen Menus" launcher row + manifest entry (wide_2d stays off by default).
+- Weaker-card default: not needed (internal resolution already defaults to 1x).
+- Tested offline: PSU import, refuse, overwrite with backup, truncated, other game. NOT tested: a PCSX2 card image, anything
+  in game, the launcher rows on screen. Codex: 3 findings, 2 fixed, 1 rejected (developer --elf), then "No issues"
+  (work/codex/small-review*.md; the launcher row came after and was not reviewed).
+- Play copy updated (previous exe and play.ps1: work/before-qol-1229); its Extras shortcut now passes --wide-2d on.
+- Pending: the user's play judgement of widescreen menus; battle lettering study. Not committed.
+- Lettering study (offline, 12-29; scratch work/lettering/): (1) red text "teeth" = font sheet drawn 9x for the outline, the
+  redrawn pen (external/kzgs/src/kz_menu_font.cpp, 2.0 texels, round ends) is narrower than the offset on squeezed letters
+  (inferred from geometry); fix = wider sideways pen, squarer ends; makes all text bolder. (2) small numbers = pre-drawn digit
+  sheets (battle HUD tbp 30c0, evaluation 2fc0, experience 3280), never redrawn. (3) menu words/headings = pre-drawn
+  pictures. kzgs_replay cannot show the redrawn font, so (1) needs a game capture. Not started.
+- Red-text teeth fix (kz_menu_font.cpp: pen 1.5x wide, fourth-power ends). Offline preview work/lettering/before-after.png (made-up
+  ink boxes, approximate). Codex: 1 finding fixed, 1 rejected (max segment ~103 px), then "No issues". Play copy updated
+  (previous exe: work/before-font-1229). NOT seen in game. Digits and menu words: not started. Not committed.
+
+Battle display digits (2026-12-29): the clock and troop-count digits are redrawn (kzDrawDigitSheet in kz_menu_font.cpp,
+follows menu_font = sharp). Sheet: 256x256 PSMT8 at tbp 30c0; named by HashTexturePart of (96,112)-(256,160), which must
+be on whole 16x16 blocks. Previewed with kzgs_replay on capture 1798479507 at 1x and 4x; not yet seen in live play.
+Extended the same day to the results screen (20x24, 512x256 sheet), officers' stats (white, red, blue 14x18) and
+experience screen (8x16): four sheets in kDigitSheets, each named by one part of it. Narrow cells touch, so plain
+figures stay half a texel inside (a stray dot otherwise). Red and blue figures and the live screens: not yet seen in play.
+Not done: menu words and headings.

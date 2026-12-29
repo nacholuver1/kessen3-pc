@@ -22,6 +22,17 @@ given on the command line override the saved ones for that start only.
 The compiler it uses (`compiler\`) is LLVM/Clang (Apache-2.0 with LLVM exception; licence in
 `compiler\LLVM-LICENSE.txt`) and our recompiler (PS2Recomp, GPL-3.0).
 
+## Bringing your save over
+
+"Import Save" in the launcher takes a PS2 memory card image (PCSX2 `.ps2`) or a PSU file of the US release. An existing
+save is only replaced after you agree, and the card is copied to `backups\` first. From a command line:
+`kessen3 --import-card <file> [--overwrite]`.
+
+## Keys and quitting
+
+F8 lists the keys in game. On a controller, holding Back + Start for 3 seconds closes the game; unsaved progress is
+lost.
+
 ## Buttons and text
 
 The game shows Xbox or PlayStation button pictures to match your controller (PlayStation for the keyboard), and
@@ -49,7 +60,8 @@ A message says why. `logs\start-error.txt` keeps the same text.
 Change them in the launcher or in `kessen3.ini`. They have had much less testing than the default settings.
 
 - `internal_resolution` (2 to 8): sharper 3D and text.
-- `aspect = 16:9` (and wider): a wider 3D view; flat 2D pictures are stretched. `wide_2d` does not work yet on this game.
+- `aspect = 16:9` (and wider): a wider 3D view. `wide_2d = on` ("Widescreen Menus") keeps menus and the battle display in shape; it is experimental and
+  the duel and later screens have not been checked.
 - `hd_textures`: sharper ground, scenery and characters. Make them once first: the launcher's Sharper Textures row
   (or `kessen3 --make-hd-textures --iso <disc.iso>`).
 - `ai_movies`: sharper movies. Make them once first: the launcher's Sharper Movies row (or

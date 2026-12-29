@@ -23,6 +23,7 @@
 
 #include "async_log.h"
 #include "boot_elf.h"
+#include "card_import.h"
 #include "disc_finder.h"
 #include "first_start_build.h"
 #include "updater.h"
@@ -96,6 +97,8 @@ namespace
         bool spu2Set = false;
         int launcher = -1; // -1 as the settings say, 0 --no-launcher, 1 --launcher
         std::vector<std::string> overrides; // "name = value" lines, on top of kessen3.ini
+        std::filesystem::path importCard;   // --import-card FILE: a PS2 card image or PSU into mc0, then exit
+        bool overwriteSave = false;         // --overwrite: with --import-card, replace a save already there
     };
 
     // Command-line forms of the ini settings that work in Kessen III.
@@ -169,6 +172,8 @@ namespace
                 opt.launcher = a == "--launcher" ? 1 : 0;
             else if (a == "--no-update-check")
                 opt.overrides.push_back("check_updates = off");
+            else if (a == "--overwrite")
+                opt.overwriteSave = true;
             else if (a == "--build-game-code")
                 opt.buildGameCode = true;
             else if (a == "--make-ai-movies")
@@ -176,7 +181,7 @@ namespace
             else if (a == "--make-hd-textures")
                 opt.makeHdTextures = true;
             else if (a == "--iso" || a == "--elf" || a == "--seconds" || a == "--shots-dir" || a == "--shot-every" || a == "--probe" ||
-                     a == "--input" || a == "--record" || a == "--replay" || a == "--vu1" || a == "--gs" || a == "--spu2")
+                     a == "--input" || a == "--record" || a == "--replay" || a == "--import-card" || a == "--vu1" || a == "--gs" || a == "--spu2")
             {
                 const char *v = next();
                 if (!v)
@@ -186,6 +191,8 @@ namespace
                 }
                 if (a == "--iso")
                     opt.iso = wide.path(i, v);
+                else if (a == "--import-card")
+                    opt.importCard = wide.path(i, v);
                 else if (a == "--elf")
                     opt.elf = wide.path(i, v);
                 else if (a == "--shots-dir")
@@ -385,7 +392,7 @@ int main(int argc, char *argv[])
         // A player's shortcut with a mistyped option would otherwise just do nothing.
         bool helper = false;
         for (int i = 1; i < argc; ++i)
-            for (const char *h : {"--build-game-code", "--make-hd-textures", "--make-ai-movies", "--seconds", "--replay",
+            for (const char *h : {"--build-game-code", "--make-hd-textures", "--make-ai-movies", "--import-card", "--seconds", "--replay",
                                   "--selftest", "--input"})
                 helper = helper || std::strcmp(argv[i], h) == 0;
         return startFailed("the command line is not valid", !helper && kessen2::playerInstall());
@@ -397,6 +404,21 @@ int main(int argc, char *argv[])
     };
     std::error_code ec;
     kessen2::wide2d::setEnabled(false); // until the settings are read
+
+    if (!opt.importCard.empty()) // needs no disc: mc0 beside the boot ELF, a verified backup before any overwrite
+    {
+        kessen2::ImportOptions io;
+        io.overwrite = opt.overwriteSave;
+        io.backupRoot = kessen2::exeDir() / "backups";
+        const std::filesystem::path card = (std::filesystem::is_regular_file(opt.elf, ec) ? std::filesystem::absolute(opt.elf).parent_path()
+                                                                                          : kessen2::exeDir() / "game" / "disc") / "mc0";
+        std::string message, error;
+        const bool ok = kessen2::importCard(opt.importCard, card, io, message, error);
+        std::cout << (ok ? message : "The save was not imported: " + error) << std::endl;
+        std::cout.flush();
+        kessen2::asyncLogFinish();
+        return ok ? 0 : 1;
+    }
 
     if (opt.makeAiMovies) // a step of its own, as the textures below
     {

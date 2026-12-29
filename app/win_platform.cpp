@@ -207,4 +207,10 @@ namespace kessen2
         if (ownConsole)
             FreeConsole();
     }
+
+    void winRequestClose(void *window)
+    {
+        if (window)
+            PostMessageW(static_cast<HWND>(window), WM_CLOSE, 0, 0);
+    }
 }
