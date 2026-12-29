@@ -6,7 +6,8 @@
 // (HUD, menus, portraits) is sent over GIF PATH2 as REGLIST draws in 640x448 screen coordinates and gets
 // stretched with the picture. rewrite() narrows those draws by (4/3) / shown aspect: the battle HUD toward the
 // screen corners, everything else toward the centre. The unit markers over troops keep their place. Screen-wide draws (clears, fades, movie frames, screen
-// effects, also those drawn from a copy of the screen) are left alone. docs/plan.md item 6.
+// effects, also those drawn from a copy of the screen) are left alone. The map screens' title bar and bottom strips
+// get mirrored copies beside them, out to the screen's sides. docs/plan.md item 6.
 namespace kessen2::wide2d
 {
     void setEnabled(bool on);
@@ -17,6 +18,7 @@ namespace kessen2::wide2d
     void vsync();
 
     // The packet to hand to the renderer: `data` itself, or a narrowed copy that stays valid until the next
-    // call on the same thread. Whole GIF packets, sizeBytes a multiple of 16.
-    const uint8_t *rewrite(int path, const uint8_t *data, uint32_t sizeBytes);
+    // call on the same thread. Whole GIF packets, sizeBytes a multiple of 16; it grows when copies of the map
+    // screens' bar art are added to fill the sides.
+    const uint8_t *rewrite(int path, const uint8_t *data, uint32_t &sizeBytes);
 }

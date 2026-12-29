@@ -1429,3 +1429,10 @@ digest matches the tested zip; releases/latest returns v0.2.0.
 - Left: "Ally" label and rank letters not redrawn; user's play judgement (widescreen menus, red lettering, subtitles,
   symptom 26); grey ground patch and --selftest ClipScreen open (need game runs / recompiler work).
 - Fable (13:39): APPROVE the local commit of this record; keep the card test's caveat (not a PCSX2-written card).
+- 14:32-14:38, user: "Try C": built. app/wide2d.cpp adds mirrored copies of the map bar art (kBarPieces) beside the 4:3
+  edges, carries the footer bar to the right edge and drops its end cap; rewrite() now returns the grown size. Offline:
+  chapter map fills edge to edge; of 43 captures 11 change, only in those bars (the footer is shared by other menus).
+  Codex: 4 rounds (rounding, one uninitialised value), then "No issues" (work/codex/bars-review5.md). Exe built and copied
+  to the play copy (previous: work/before-bars-1229). NOT seen in live play. README known issue removed (next release).
+- Fable (14:39): APPROVE the local commit. User's look in play decides whether C stays (also glance at Load, Battle
+  Evaluation and Headquarters, which share the footer); if it disagrees, restore the README known issue.

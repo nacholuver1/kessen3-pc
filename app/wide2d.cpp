@@ -78,6 +78,8 @@ namespace kessen2::wide2d
             float x, y;      // screen pixels
             uint8_t flags = 0; // kOnScreen etc, as things stood when the vertex was sent
             uint32_t rgba = 0;
+            uint16_t raw = 0;      // the X register value as sent (1/16 pixel, offset included)
+            uint8_t reg = 5;       // the register it was sent to: XYZF2 (4) holds a fog byte, XYZ2 (5) does not
         };
 
         struct Draw
@@ -442,6 +444,130 @@ namespace kessen2::wide2d
             return g_state.dimSet && g_vsync.load(std::memory_order_relaxed) - g_state.dimVsync < 2u;
         }
 
+        // The art of the map screens' title bar and bottom strips, known by its sheet (address and size) and the exact
+        // part of it (UVs in 1/16 texel). The title plate and the lettering are left out: they are not copied.
+        struct BarPiece
+        {
+            uint16_t tbp, tw, th; // tw/th: log2 of the sheet's size
+            float u0, v0, u1, v1; // texels
+        };
+        // The middle of the map screens' footer bar, a flat slice 4 texels wide stretched along it. Its right end cap lies
+        // mostly past the screen's edge, so the narrowed bar is carried on to the screen's right side instead of being
+        // mirrored, and the cap is not drawn.
+        constexpr BarPiece kFooter = {0x2fc0, 8, 8, 110.5f, 224.5f, 114.5f, 256.5f};
+        constexpr BarPiece kFooterCap = {0x2fc0, 8, 8, 114.5f, 224.5f, 224.5f, 256.5f};
+
+        constexpr BarPiece kBarPieces[] = {
+            {0x3420, 10, 8, 756.5f, 0.5f, 768.5f, 80.5f},    {0x3420, 10, 8, 756.5f, 80.5f, 768.5f, 200.5f},
+            {0x3420, 10, 8, 0.5f, 80.5f, 520.5f, 160.5f},    {0x3420, 10, 8, 0.5f, 160.5f, 328.5f, 204.5f},
+            {0x3420, 10, 8, 0.5f, 0.5f, 344.5f, 80.5f},      {0x3420, 10, 8, 536.5f, 40.5f, 748.5f, 112.5f},
+            {0x3420, 10, 8, 328.5f, 160.5f, 616.5f, 192.5f}, {0x3420, 10, 8, 344.5f, 40.5f, 536.5f, 80.5f},
+            {0x2fc0, 8, 8, 64.5f, 172.5f, 128.5f, 212.5f},   {0x2fc0, 8, 8, 128.5f, 172.5f, 192.5f, 212.5f}};
+
+        bool isPiece(const uint8_t *data, const Scratch &s, const Draw &d, const BarPiece &p)
+        {
+            // A textured, unfogged sprite with UVs.
+            if ((d.prim & 7u) != 6u || !(d.prim & 0x10u) || (d.prim & 0x20u) || !(d.prim & 0x100u) || d.count != 2u)
+                return false;
+            const Vertex &a = s.vertices[d.first], &b = s.vertices[d.first + 1u];
+            if (!a.uvAt || !b.uvAt)
+                return false;
+            const uint64_t ta = read64(data + a.uvAt), tb = read64(data + b.uvAt);
+            return (b.tex & 0x3FFFu) == p.tbp && ((b.tex >> 26) & 15u) == p.tw && ((b.tex >> 30) & 15u) == p.th &&
+                   (ta & 0x3FFFu) == p.u0 * 16.0f && ((ta >> 16) & 0x3FFFu) == p.v0 * 16.0f &&
+                   (tb & 0x3FFFu) == p.u1 * 16.0f && ((tb >> 16) & 0x3FFFu) == p.v1 * 16.0f;
+        }
+
+        bool isBarPiece(const uint8_t *data, const Scratch &s, const Draw &d)
+        {
+            for (const BarPiece &p : kBarPieces)
+                if (isPiece(data, s, d, p))
+                    return true;
+            return false;
+        }
+
+        // One more PACKED tag of A+D writes (value, address pairs) on the end of the packet.
+        void appendVertices(std::vector<uint8_t> &out, std::vector<uint64_t> &add)
+        {
+            if (add.empty())
+                return;
+            const uint64_t nloop = add.size() / 2u;
+            add.insert(add.begin(), {nloop | (1ull << 15) | (1ull << 60), 0xEu}); // PACKED, A+D, end of packet
+            const size_t at = out.size();
+            out.resize(at + add.size() * 8u);
+            std::memcpy(out.data() + at, add.data(), add.size() * 8u);
+        }
+
+        // Fills the sides beside a narrowed bar piece with its reflection in the 4:3 edges (`left` and `right`: where
+        // narrow() puts the screen's own edges), cut at the screen's edge. The copies go on the end of the packet as two
+        // more vertices each of the sprite that is still set up there, so no state but the UV register changes, and
+        // every textured vertex that follows writes its own. `out` is the narrowed packet; `d` must be its last shape.
+        void mirrorBar(std::vector<uint8_t> &out, const Scratch &s, const Draw &d, float left, float right)
+        {
+            struct End
+            {
+                float x, u;
+                uint64_t uv, xyz;
+                float placed;
+            };
+            End ends[2]{};
+            for (int i = 0; i < 2; ++i)
+            {
+                const Vertex &v = s.vertices[d.first + i];
+                End &e = ends[i];
+                e.uv = read64(out.data() + v.uvAt);
+                e.xyz = read64(out.data() + v.xyzAt);
+                e.u = static_cast<float>(e.uv & 0x3FFFu);
+                // Where narrowing put it: the game's place plus how far the register moved.
+                const long moved = static_cast<long>(e.xyz & 0xFFFFu) - static_cast<long>(v.raw);
+                e.placed = v.x + moved / 16.0f;
+            }
+            std::vector<uint64_t> add; // value, register address, ...
+            for (const float edge : {left, right})
+            {
+                End m[2] = {ends[0], ends[1]};
+                for (End &e : m)
+                    e.x = 2.0f * edge - e.placed;
+                const float lo = edge < kWidth / 2.0f ? 0.0f : edge, hi = edge < kWidth / 2.0f ? edge : kWidth;
+                if (std::min(m[0].x, m[1].x) >= hi - 0.5f || std::max(m[0].x, m[1].x) <= lo + 0.5f)
+                    continue;
+                for (int i = 0; i < 2; ++i)
+                {
+                    const float x = std::clamp(m[i].x, lo, hi);
+                    const float u = m[0].u + (m[1].u - m[0].u) * (x - m[0].x) / (m[1].x - m[0].x);
+                    const Vertex &v = s.vertices[d.first + i];
+                    const long raw = static_cast<long>(v.raw) + std::lround((x - v.x) * 16.0f);
+                    add.push_back((m[i].uv & ~0x3FFFull) | static_cast<uint64_t>(std::clamp(std::lround(u), 0l, 0x3FFFl)));
+                    add.push_back(0x03u); // UV
+                    add.push_back((m[i].xyz & ~0xFFFFull) | static_cast<uint64_t>(std::clamp(raw, 0l, 0xFFFFl)));
+                    add.push_back(v.reg);
+                }
+            }
+            appendVertices(out, add);
+        }
+
+        // The footer bar again from where narrowing left its right end out to the screen's side. `out` as for mirrorBar.
+        void extendBar(std::vector<uint8_t> &out, const Scratch &s, const Draw &d)
+        {
+            const Vertex &a = s.vertices[d.first], &b = s.vertices[d.first + 1u];
+            const Vertex &right = a.x > b.x ? a : b;
+            const long moved = static_cast<long>(read64(out.data() + right.xyzAt) & 0xFFFFu) - right.raw;
+            const float from = right.x + moved / 16.0f;
+            if (from >= kWidth)
+                return;
+            std::vector<uint64_t> add;
+            for (const Vertex *v : {&a, &b})
+            {
+                const uint64_t xyz = read64(out.data() + v->xyzAt);
+                const long raw = static_cast<long>(v->raw) + std::lround(((v == &right ? kWidth : from) - v->x) * 16.0f);
+                add.push_back(read64(out.data() + v->uvAt));
+                add.push_back(0x03u); // UV
+                add.push_back((xyz & ~0xFFFFull) | static_cast<uint64_t>(std::clamp(raw, 0l, 0xFFFFl)));
+                add.push_back(v->reg);
+            }
+            appendVertices(out, add);
+        }
+
         // Where a draw is narrowed to. Outside battle: the centre, so map and menus keep their 4:3 layout in the
         // middle. In a battle the corner HUD goes to the edges, judged draw by draw (they come one to a packet), and
         // the rest keeps its group's centre: a unit's name tag is already placed over it by the widened 3D view.
@@ -529,7 +655,7 @@ namespace kessen2::wide2d
                         }
                     first = static_cast<uint32_t>(s.vertices.size());
                 };
-                const auto xyz = [&](uint32_t at, uint64_t v) {
+                const auto xyz = [&](uint32_t at, uint64_t v, uint32_t reg) {
                     const uint32_t ctx = (prim >> 9) & 1u, off = g_state.offset[ctx];
                     const uint32_t tbp = tex0[ctx] & 0x3FFFu;
                     const uint8_t flags = static_cast<uint8_t>(
@@ -540,6 +666,8 @@ namespace kessen2::wide2d
                         {at, uvAt, stAt, tex0[ctx], (static_cast<int>(v & 0xFFFFu) - static_cast<int>(off & 0xFFFFu)) / 16.0f,
                          (static_cast<int>((v >> 16) & 0xFFFFu) - static_cast<int>(off >> 16)) / 16.0f, flags});
                     s.vertices.back().rgba = g_state.rgba;
+                    s.vertices.back().raw = static_cast<uint16_t>(v & 0xFFFFu);
+                    s.vertices.back().reg = static_cast<uint8_t>(reg);
                 };
                 if (flg == 0u) // packed: state, and vertices written as A+D data (the march arrows)
                 {
@@ -560,7 +688,7 @@ namespace kessen2::wide2d
                             else if (reg == 3u) // UV
                                 uvAt = i;
                             else if (reg == 4u || reg == 5u || reg == 12u || reg == 13u)
-                                xyz(i, a);
+                                xyz(i, a, reg);
                             else if (reg == 6u || reg == 7u)
                                 tex0[reg - 6u] = a;
                             else if (reg == 0x40u || reg == 0x41u) // SCISSOR_1 / _2
@@ -607,7 +735,7 @@ namespace kessen2::wide2d
                         else if (r == 6u || r == 7u)
                             tex0[r - 6u] = v;
                         else if (r == 4u || r == 5u || r == 12u || r == 13u) // XYZF2, XYZ2, XYZF3, XYZ3
-                            xyz(i, v);
+                            xyz(i, v, r);
                         else if (r != 14u)
                             noteState(r, v);
                     }
@@ -632,7 +760,7 @@ namespace kessen2::wide2d
         g_scale.store(aspect > 4.0f / 3.0f + 0.001f ? (4.0f / 3.0f) / aspect : 1.0f);
     }
 
-    const uint8_t *rewrite(int path, const uint8_t *data, uint32_t sizeBytes)
+    const uint8_t *rewrite(int path, const uint8_t *data, uint32_t &sizeBytes)
     {
         const float scale = g_scale.load();
         // PATH1 is the 3D world. PATH3 is only read, for the registers.
@@ -821,6 +949,12 @@ namespace kessen2::wide2d
         if (!battle)
             for (Draw &d : cut)
             {
+                if (isPiece(data, s, d, kFooterCap)) // the bar is carried on in its place (extendBar)
+                {
+                    for (uint32_t k = d.first; k < d.first + d.count; ++k)
+                        writeX(out, s.vertices[k], kWidth);
+                    continue;
+                }
                 if ((d.prim & 7u) == 6u)
                 {
                     if (!clampSprite(out, s, d))
@@ -843,6 +977,25 @@ namespace kessen2::wide2d
             const long n0 = std::clamp(static_cast<long>(std::floor(anchor + (x0 - anchor) * scale)), 0l, 0x7FFl);
             const long n1 = std::clamp(static_cast<long>(std::ceil(anchor + (x1 - anchor) * scale)) - 1, n0, 0x7FFl);
             write64(out + at, (v & ~0x07FF07FFull) | static_cast<uint64_t>(n0) | (static_cast<uint64_t>(n1) << 16));
+        }
+        // Last, as it can grow the packet: the game sends each piece of the bars as a packet of its own.
+        if (!battle && path == 2 && g_state.pending[2] == 0u && n > 0)
+        {
+            const Draw &d = s.draws[n - 1];
+            if (d.first + d.count == s.vertices.size() && d.prim == g_state.prim &&
+                s.vertices.back().tex == g_state.tex0[(d.prim >> 9) & 1u])
+            {
+                if (isBarPiece(data, s, d))
+                    {
+                    constexpr float centre = kWidth / 2.0f; // the two edges computed exactly as narrow() does
+                    mirrorBar(s.out, s, d, std::round(centre + (0.0f - centre) * scale),
+                              std::round(centre + (kWidth - centre) * scale));
+                }
+                else if (isPiece(data, s, d, kFooter))
+                    extendBar(s.out, s, d);
+                sizeBytes = static_cast<uint32_t>(s.out.size());
+                return s.out.data();
+            }
         }
         return out;
     }

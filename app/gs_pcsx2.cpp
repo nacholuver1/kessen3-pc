@@ -256,9 +256,10 @@ namespace kessen2
                 tracePacketWithMark(path, data, sizeBytes);
             // Diagnostic: K3_WIDE2D_SHADOW=1 runs the rewrite but sends the game's own packet (cost without effect).
             static const bool shadow = std::getenv("K3_WIDE2D_SHADOW") != nullptr;
-            const uint8_t *wide = wide2d::rewrite(path, data, sizeBytes); // widescreen 2D; the trace keeps the game's packet
+            uint32_t wideBytes = sizeBytes;
+            const uint8_t *wide = wide2d::rewrite(path, data, wideBytes); // widescreen 2D; the trace keeps the game's packet
             if (!shadow)
-                data = wide;
+                data = wide, sizeBytes = wideBytes;
             if (figpresent::on()) // experimental in-between pictures (fig_present.h)
                 figpresent::onPacket(path, data, sizeBytes);
             if (flipcount::enabled()) // K2_FLIP_COUNT=1: at the trace's record point, before the transfer
@@ -284,7 +285,7 @@ namespace kessen2
         {
             // The in-between's PATH2 packets are the game's own, recorded in front of onGifPacket: place their 2D as
             // the real frame's, or it jumps between the two positions at 60 Hz.
-            data = wide2d::rewrite(path, data, bytes);
+            data = wide2d::rewrite(path, data, bytes); // may grow
             kzgsGifTransfer(path, data, bytes / 16u);
         }
         bool figPresent(int field)
