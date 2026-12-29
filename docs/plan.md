@@ -1485,3 +1485,9 @@ Added by this pass:
 Since 0.2.0: View Distance (experimental), Widescreen Menus chapter-map bars and help-bar button icon. User asked for
 "Not now" on the two replays, so the dip stays open and is listed as a known issue. Not launched for this release yet:
 a first start / update test of the zip and a look at the chapter map bars in play.
+- Prepared 12-29: commit 12e3b36; exe built from a clean pull in D:\k3-work\rel020; zip
+  work/release/Kessen3PC-0.3.0-Windows-x64.zip, SHA-256 0ac72b87e80f985dc6f37fe2587581e8dd5d62a75838331736df6839f1e0e22a,
+  content check clean, no personal strings in the programs. VirusTotal kessen3.exe 0/70 (other programs unchanged from
+  0.2.0). Defender: no threats. Notes: work/release/release-v0.3.0.md. Play copy has the 0.3.0 exe (previous:
+  work/before-030). NOT done: first start of the zip in a clean folder, update test from 0.2.0 (both need the user's OK),
+  push and publish.
