@@ -1505,8 +1505,9 @@ Source: public CodeBreaker codes for SLUS-21119, decoded locally (work/cb2dec, g
 app/cheats.h + app/k3_overrides.cpp; settings cheat_gold / cheat_god_mode, both off by default; dev build out/kessen3.
 - Gold: the reader 0x188B50 answers 999999 (the game's own cap), "add" 0x188B00 drops negative amounts; the four
   bonus-multiplier reads get the real number, so the cheat's number is never written to the save.
-- God mode: soldiers of units 0-21 set to the public code's 1000.0 when the unit update looks up its army; officer life
-  words 0xED4EFC/F00 held at 4095 once a picture while both are live. Unverified: that 0-21 is the player's side,
+- God mode (fixed after the user's play: enemies were kept full too): soldiers of armies on side 0 (entry +4; the
+  public code's units 0-21 include enemies) set to 1000.0 when the unit update looks up its army; officer life
+  words 0xED4EFC/F00 held at 4095 once a picture while both are live. Unverified: that side 0 is always the player,
   that 1000 looks right, that the life words are the officer's. Troop numbers are game state and may enter a save.
 - Checks: offline test of cheats.h passed (work/cb2dec/test_cheats.cpp); scaffold check ok; Codex three rounds,
   all findings applied.
@@ -1520,3 +1521,6 @@ no error box or start-error.txt. Update 0.2.0 -> 0.3.0: dialog, install, restart
 title screen, ini line and mc0 marker kept, no .old left. Not exercised in these: battle, View Distance, launcher rows.
 - RELEASED 12-29 (user: "Yes, publish 0.3.0"): 2a364f0 pushed; v0.3.0 on nacholuver1/kessen3-pc; releases/latest returns it, and the
   public download matches the tested zip (SHA-256 0ac72b87...). This line is committed locally only.
+- Listings checked 12-29 after 0.3.0: none showed it (RecompLauncher and recomp.fyi 0.1.0; PlayPorted Alpha, no release;
+  Quiver not listed; Recompendium not confirmed, issue #166 unanswered). PlayPorted correction (status Beta) sent by the
+  user 12-29 ("Sent. Thank you."). Re-check in a few days. Local only.
