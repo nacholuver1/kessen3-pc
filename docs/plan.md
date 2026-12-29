@@ -1367,5 +1367,6 @@ directory listings, Reddit post.
 Listings (12-29, each shown to the user first): recomp.fyi on the board (neurocontrarian/recomp-board#573); Quiver
 submitted, waiting for a maintainer (title-screen screenshot); Recompendium Nio03/unricopie#166, status Playable;
 RecompLauncher sent (own icon, two battle screenshots; answer expected within 48 hours; its page check accepted
-recomplauncher.json from v0.1.0). Still open: README badges once accepted; Quiver save folder game/disc/mc0 and an
+recomplauncher.json from v0.1.0). PlayPorted sent too (12-29, user: "Send it"; status Beta, handle only, no email;
+the page answered "Sent. Thank you."). Still open: README badges once accepted; Quiver save folder game/disc/mc0 and an
 install through it; Reddit post (the user posts).
