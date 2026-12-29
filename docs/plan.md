@@ -1518,3 +1518,5 @@ purchase works and does not lower it; off again: the real amount is back. 3. God
 Results (12-29 16:40-17:06): both PASS. First start: game code built (467 s), version 0.3.0 in the build log, title screen,
 no error box or start-error.txt. Update 0.2.0 -> 0.3.0: dialog, install, restart (exe hash = the zip's), build (498 s),
 title screen, ini line and mc0 marker kept, no .old left. Not exercised in these: battle, View Distance, launcher rows.
+- RELEASED 12-29 (user: "Yes, publish 0.3.0"): 2a364f0 pushed; v0.3.0 on nacholuver1/kessen3-pc; releases/latest returns it, and the
+  public download matches the tested zip (SHA-256 0ac72b87...). This line is committed locally only.
