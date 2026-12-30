@@ -1556,3 +1556,26 @@ play: the fallback step, max gold's effect in a shop (not reported), officer lif
 - RELEASED 12-29: v0.4.0 on nacholuver1/kessen3-pc (2b2394f pushed; fork unchanged at 20e83a0). Zip SHA-256
   e3e2dc59671d2e1495c2fcd17d16d209aa176d8ff6afec7f438c037a0b3f1b0b, matches the release's asset digest. VirusTotal
   kessen3.exe 0/69, Defender no threats. Play copy has the release exe (previous: work/before-040).
+
+## EE invocation stacks: reuse (12-30). Fixed and unit-tested; game check PASSED (user: "Yes, run both").
+- Fault: `invocationStackTop` kept one 16 KB stack per (thread id, depth) for good; 24 fit (0x1F80000..0x1FE0000).
+  Thread ids go round 2..255, so each new movie thread is a new key. Fix (fork, after 1b1f84a of Kessen II):
+  `makeDormant` files a thread's stacks under owner 0; they are handed out again unless a live context's sp is inside;
+  `reset()` forgets them. Kessen II's fix alone fails 2 of the 5 new tests (reissued / restarted thread id).
+- The other reported gap (`invokeCurrentSequence`) is not reachable: its only caller takes the same stack for
+  every member first (Codex agreed with the code).
+- Tests: 5 new fail on 20e83a0 (573 pass); 578/578 with the fix. Codex round 2: "No issues" (work/stack-fix/).
+  `PS2X_TRACE_ASYNC_STACK` does not exist in this tree; instead one `[ee-stack] reserved #N ... entry=` line per
+  new stack.
+- Game check, PASS criteria written before any run. `work/stack-fix/run.ps1 -Arm before|fixed`, 10 min each, hands
+  off at the title screen (attract mode replays the movies), card set aside and restored.
+  A (before: old code + the log line): leak CONFIRMED if >= 3 `reserved` lines name entry=0x43ccf8 with different
+  thread ids. REFUTED if the shots show >= 3 movie showings and no such line. Fewer showings: inconclusive.
+  B (fixed): at most 2 `reserved` lines with entry=0x43ccf8, none in the last 5 minutes; no "exhausted", no crash,
+  movies in the shots play as in A.
+  Not covered: running A until it actually crashes (about 20 movie showings; longer run), battles.
+- Results (12-30, 10 min each, 60 shots and 7 movie stream starts in both). A: CONFIRMED, 7 `reserved` lines with
+  entry=0x43ccf8, threads 3..9, one per movie; 10 stacks used by the end. B: PASS, 0 lines with entry=0x43ccf8,
+  3 stacks in all, no "exhausted", same scenes in the shots, both logs end "run ended". The script did not capture
+  the exit code. Projection (not observed): 3 + 1 per movie in 24 stacks, so the 22nd movie would crash, about
+  half an hour of an idle title screen. v0.1.0 to v0.4.0 have the fault; the fix is not released.

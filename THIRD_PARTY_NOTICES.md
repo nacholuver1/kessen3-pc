@@ -6,7 +6,7 @@ release each belongs to and where the text came from). The platform layer (`app/
 
 ## PS2Recomp
 - Source: https://github.com/ran-j/PS2Recomp (fork: https://github.com/nacholuver1/kessen3-ps2recomp)
-- License: GPL-3.0. Use: static recompiler and runtime. Our changes: the fork https://github.com/nacholuver1/kessen3-ps2recomp at commit 20e83a0128d46ca3bc3453b4c5ccdcec02e87861
+- License: GPL-3.0. Use: static recompiler and runtime. Our changes: the fork https://github.com/nacholuver1/kessen3-ps2recomp at commit bf4e8d8f2b57cfc896af38013f3dde1cb8558b4e
   (its main branch) plus `patches/ps2recomp-ffmpeg-local-dir.patch` (PS2X_FFMPEG_LOCAL_DIR, taken from Kessen I PC). Upstream pull requests carried in the fork, with authors
   kept, are listed in the Kessen II PC `THIRD_PARTY_NOTICES.md` (same fork).
 
